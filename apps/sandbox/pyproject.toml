@@ -1,0 +1,20 @@
+[project]
+name = "tavan-sandbox"
+version = "0.1.0"
+description = "Tavan sandbox worker: runs untrusted code in a throwaway, network-less, resource-limited process and judges it against hidden tests."
+requires-python = ">=3.14"
+dependencies = [
+  "pydantic>=2.14",
+  "pydantic-settings>=2.16",
+  "redis>=8.1",
+  "structlog>=26.1",
+  "prometheus-client>=0.26",
+  "tavan-common",
+]
+
+[tool.uv.sources]
+tavan-common = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.11,<0.13"]
+build-backend = "uv_build"
