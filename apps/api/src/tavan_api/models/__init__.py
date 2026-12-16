@@ -1,0 +1,80 @@
+"""Every table of the ``tavan_api`` schema; importing this package registers them all."""
+
+from tavan_api.models.attempts import (
+    Accommodation,
+    Attempt,
+    AttemptSignal,
+    Consent,
+    DeviceSession,
+    ExamCredit,
+    Response,
+    Run,
+    UserSettings,
+)
+from tavan_api.models.badges import Badge, StatusList
+from tavan_api.models.content import (
+    Achievement,
+    CodingTask,
+    CsvImport,
+    Item,
+    ItemReport,
+    RoleTemplate,
+    Test,
+    TestVersion,
+)
+from tavan_api.models.hiring import (
+    Assessment,
+    ExtensionRequest,
+    Invitation,
+    OrgMemberRole,
+    OrgSettings,
+    PublicLink,
+    Webhook,
+)
+from tavan_api.models.platform import OutboxEvent, ProcessedEvent, RateCounter
+from tavan_api.models.review import (
+    Appeal,
+    BadgeIssueBlock,
+    CandidateStatement,
+    EssayGrade,
+    IntegrityDecision,
+    ReviewTask,
+)
+
+__all__ = [
+    "Accommodation",
+    "Achievement",
+    "Appeal",
+    "Assessment",
+    "Attempt",
+    "AttemptSignal",
+    "Badge",
+    "BadgeIssueBlock",
+    "CandidateStatement",
+    "CodingTask",
+    "Consent",
+    "CsvImport",
+    "DeviceSession",
+    "EssayGrade",
+    "ExamCredit",
+    "ExtensionRequest",
+    "IntegrityDecision",
+    "Invitation",
+    "Item",
+    "ItemReport",
+    "OrgMemberRole",
+    "OrgSettings",
+    "OutboxEvent",
+    "ProcessedEvent",
+    "PublicLink",
+    "RateCounter",
+    "Response",
+    "ReviewTask",
+    "RoleTemplate",
+    "Run",
+    "StatusList",
+    "Test",
+    "TestVersion",
+    "UserSettings",
+    "Webhook",
+]
