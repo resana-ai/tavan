@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tavan.resana.ai/contracts/events/tavan.attempt.completed.json",
+  "title": "tavan.attempt.completed",
+  "description": "An attempt was submitted or auto-submitted; the score is not ready yet.",
+  "allOf": [
+    {
+      "$ref": "https://core.resana.ai/contracts/events/cloudevent.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "tavan.attempt.completed"
+    },
+    "data": {
+      "additionalProperties": false,
+      "description": "An attempt was submitted or auto-submitted; the score is not ready yet.",
+      "properties": {
+        "attempt_id": {
+          "title": "Attempt Id",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "practice",
+            "employer",
+            "badge_exam"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "assessment_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Assessment Id"
+        },
+        "invitation_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Invitation Id"
+        },
+        "tenant_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tenant Id"
+        },
+        "external_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "External Ref"
+        },
+        "completion": {
+          "enum": [
+            "submitted",
+            "auto_submitted"
+          ],
+          "title": "Completion",
+          "type": "string"
+        },
+        "completed_at": {
+          "format": "date-time",
+          "title": "Completed At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "attempt_id",
+        "mode",
+        "completion",
+        "completed_at"
+      ],
+      "type": "object"
+    }
+  },
+  "examples": [
+    {
+      "specversion": "1.0",
+      "id": "evt_06H5K1T9N5VSXCJF1FGC03MRZ8",
+      "source": "https://tavan.resana.ai",
+      "type": "tavan.attempt.completed",
+      "subject": "att_06H5K1T9N5VSXCJF1FGC03MRZ8",
+      "time": "2026-12-09T06:39:28.169816Z",
+      "tenantid": "org_06H5K1T89XR6BC74SQYE4K46W8",
+      "datacontenttype": "application/json",
+      "data": {
+        "attempt_id": "att_06H5K1T9N5VSXCJF1FGC03MRZ8",
+        "mode": "employer",
+        "assessment_id": "asm_06H5K1T8ABCDEF1234567890AB",
+        "invitation_id": "inv_06H5K1T8ABCDEF1234567890AB",
+        "tenant_id": "org_06H5K1T89XR6BC74SQYE4K46W8",
+        "external_ref": "kadr:app_01J9ZA7M",
+        "completion": "submitted",
+        "completed_at": "2026-12-09T06:39:28.169816Z"
+      }
+    }
+  ]
+}

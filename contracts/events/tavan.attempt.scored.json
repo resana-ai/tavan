@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tavan.resana.ai/contracts/events/tavan.attempt.scored.json",
+  "title": "tavan.attempt.scored",
+  "description": "A final score, a provisional one, or a correction (``revision`` + 1). No score in the event.",
+  "allOf": [
+    {
+      "$ref": "https://core.resana.ai/contracts/events/cloudevent.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "tavan.attempt.scored"
+    },
+    "data": {
+      "additionalProperties": false,
+      "description": "A final score, a provisional one, or a correction (``revision`` + 1). No score in the event.",
+      "properties": {
+        "attempt_id": {
+          "title": "Attempt Id",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "practice",
+            "employer",
+            "badge_exam"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "tenant_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tenant Id"
+        },
+        "external_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "External Ref"
+        },
+        "integrity_level": {
+          "enum": [
+            "clear",
+            "needs_review",
+            "cleared",
+            "confirmed_violation"
+          ],
+          "title": "Integrity Level",
+          "type": "string"
+        },
+        "human_review_pending": {
+          "title": "Human Review Pending",
+          "type": "boolean"
+        },
+        "revision": {
+          "title": "Revision",
+          "type": "integer"
+        },
+        "report_url": {
+          "title": "Report Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "attempt_id",
+        "mode",
+        "integrity_level",
+        "human_review_pending",
+        "revision",
+        "report_url"
+      ],
+      "type": "object"
+    }
+  },
+  "examples": [
+    {
+      "specversion": "1.0",
+      "id": "evt_06H5K1T9N5VSXCJF1FGC03MRZ8",
+      "source": "https://tavan.resana.ai",
+      "type": "tavan.attempt.scored",
+      "subject": "att_06H5K1T9N5VSXCJF1FGC03MRZ8",
+      "time": "2026-12-09T06:39:28.169816Z",
+      "tenantid": "org_06H5K1T89XR6BC74SQYE4K46W8",
+      "datacontenttype": "application/json",
+      "data": {
+        "attempt_id": "att_06H5K1T9N5VSXCJF1FGC03MRZ8",
+        "mode": "employer",
+        "tenant_id": "org_06H5K1T89XR6BC74SQYE4K46W8",
+        "external_ref": "kadr:app_01J9ZA7M",
+        "integrity_level": "clear",
+        "human_review_pending": false,
+        "revision": 1,
+        "report_url": "https://tavan.resana.ai/org/attempts/att_06H5K1T9N5VSXCJF1FGC03MRZ8"
+      }
+    }
+  ]
+}
