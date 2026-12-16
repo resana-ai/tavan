@@ -1,0 +1,85 @@
+[project]
+name = "tavan-workspace"
+version = "0.0.0"
+requires-python = ">=3.14"
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["apps/api", "apps/grader", "apps/sandbox", "packages/py-common"]
+
+[dependency-groups]
+dev = [
+  "ruff>=0.17",
+  "mypy>=2.4",
+  "types-PyYAML>=6",
+  "jsonschema>=4.26",
+  "pytest>=9.1",
+  "pytest-cov>=7.1",
+  "anyio>=4.15",
+  "hypothesis>=6.170",
+  "respx>=0.23",
+  "testcontainers[postgres]>=4.15",
+  "schemathesis>=4.32",
+]
+docs = ["diagrams>=0.25"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+extend-exclude = ["apps/*/src/*/migrations/versions", "platform/core"]  # platform/core is vendored from Core, as published
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "UP", "B", "S", "ASYNC", "PT", "SIM", "PERF", "RUF", "DTZ", "TRY", "FAST"]
+ignore = ["TRY003", "RUF001", "RUF002", "RUF003", "S608", "E501", "PERF401"]  # Persian text is intentional and long; SQL is built from constants; the formatter wraps code, not strings
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["PT018", "S101", "S105", "S106", "S108", "PLR2004", "E501", "S603", "S607"]
+"docs/diagrams/*.py" = ["S310"]
+"apps/sandbox/**" = ["S603", "S606", "S607", "S108", "S103"]  # the sandbox runs untrusted code on purpose
+"apps/api/tests/conftest.py" = ["E402"]  # the environment is set before the application is imported
+"apps/api/src/tavan_api/devtools/**" = ["S104", "S106"]  # the dev identity provider, never deployed
+"apps/api/src/tavan_api/services/sandbox.py" = ["ASYNC109"]  # the budget is forwarded to the sandbox service, not enforced here
+
+[tool.ruff.lint.isort]
+known-first-party = ["tavan_api", "tavan_grader", "tavan_sandbox", "tavan_common"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = ["apps/api", "apps/api/src", "apps/grader/src", "apps/sandbox/src", "packages/py-common/src"]
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["testcontainers.*", "aiokafka.*", "asyncpg.*", "jsonschema.*", "schemathesis.*", "diagrams.*", "segno.*", "openpyxl.*", "boto3.*", "botocore.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["tests.*", "apps.*.tests.*", "packages.*.tests.*"]
+disallow_untyped_defs = false  # fixtures and tests read best without annotations (as in Tik)
+disallow_incomplete_defs = false
+warn_unused_ignores = false
+warn_return_any = false
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers --strict-config --import-mode=importlib"
+testpaths = ["apps", "packages"]
+markers = [
+  "integration: needs Docker (Testcontainers)",
+  "contract: OpenAPI and Platform API contract tests",
+  "sandbox: runs untrusted code in the isolation layer (needs unshare and root)",
+]
+filterwarnings = ["error", "ignore::DeprecationWarning:testcontainers.*", "ignore::DeprecationWarning:docker.*"]
+
+[tool.coverage.run]
+branch = true
+source = ["apps/api/src", "apps/grader/src", "apps/sandbox/src", "packages/py-common/src"]
+omit = ["*/migrations/*", "*/__main__.py"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "@overload"]
