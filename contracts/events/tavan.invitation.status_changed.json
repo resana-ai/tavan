@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tavan.resana.ai/contracts/events/tavan.invitation.status_changed.json",
+  "title": "tavan.invitation.status_changed",
+  "description": "Opened, started, expired, withdrawn or cancelled: the ATS moves the candidate's stage.",
+  "allOf": [
+    {
+      "$ref": "https://core.resana.ai/contracts/events/cloudevent.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "tavan.invitation.status_changed"
+    },
+    "data": {
+      "additionalProperties": false,
+      "description": "Opened, started, expired, withdrawn or cancelled: the ATS moves the candidate's stage.",
+      "properties": {
+        "invitation_id": {
+          "title": "Invitation Id",
+          "type": "string"
+        },
+        "assessment_id": {
+          "title": "Assessment Id",
+          "type": "string"
+        },
+        "tenant_id": {
+          "title": "Tenant Id",
+          "type": "string"
+        },
+        "external_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "External Ref"
+        },
+        "status": {
+          "enum": [
+            "opened",
+            "started",
+            "expired",
+            "withdrawn",
+            "cancelled"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "changed_at": {
+          "format": "date-time",
+          "title": "Changed At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "invitation_id",
+        "assessment_id",
+        "tenant_id",
+        "status",
+        "changed_at"
+      ],
+      "type": "object"
+    }
+  },
+  "examples": [
+    {
+      "specversion": "1.0",
+      "id": "evt_06H5K1T9N5VSXCJF1FGC03MRZ8",
+      "source": "https://tavan.resana.ai",
+      "type": "tavan.invitation.status_changed",
+      "subject": "inv_06H5K1T8ABCDEF1234567890AB",
+      "time": "2026-12-09T06:39:28.169816Z",
+      "tenantid": "org_06H5K1T89XR6BC74SQYE4K46W8",
+      "datacontenttype": "application/json",
+      "data": {
+        "invitation_id": "inv_06H5K1T8ABCDEF1234567890AB",
+        "assessment_id": "asm_06H5K1T8ABCDEF1234567890AB",
+        "tenant_id": "org_06H5K1T89XR6BC74SQYE4K46W8",
+        "external_ref": "kadr:app_01J9ZA7M",
+        "status": "started",
+        "changed_at": "2026-12-09T06:39:28.169816Z"
+      }
+    }
+  ]
+}
