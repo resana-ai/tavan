@@ -1,0 +1,7 @@
+@import "tailwindcss";
+@import "@resana/ui/styles.css";
+
+/* Product-specific utilities go below; tokens and components come from @resana/ui. */
+.resume-page:has(noscript a) header button[lang] {
+  display: none;
+}
