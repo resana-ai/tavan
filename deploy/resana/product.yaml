@@ -1,0 +1,382 @@
+# Tavan in the Resana registry (Resana Core v2): Core loads this file from CORE_PRODUCT_MANIFESTS and derives the
+# OIDC clients, scopes, event routing, MCP gateway entry, tool classes, plans and quotas from it.
+# ${VAR:-default} is filled from Core's environment. GENERATED: `uv run python -m tavan_api.manifest` (apps/api/src/tavan_api/manifest.py).
+id: tavan
+name:
+  en: Tavan
+  fa: توان
+summary:
+  en: 'Skill tests, a secure coding exam and verifiable badges: fair, without invasive proctoring.'
+  fa: آزمون مهارت، آزمون کدنویسی امن و نشان قابل‌تأیید؛ منصفانه و بدون نظارت تهاجمی.
+public_url: ${TAVAN_WEB_URL:-http://localhost:3700}
+api_url: ${TAVAN_API_URL:-http://localhost:8700}
+mcp:
+  url: ${TAVAN_API_URL:-http://localhost:8700}/mcp/
+  audience: tavan
+oidc_clients:
+- client_id: tavan-web
+  name: Tavan web
+  type: public
+  redirect_uris:
+  - ${TAVAN_WEB_URL:-http://localhost:3700}/api/auth/callback
+  post_logout_redirect_uris:
+  - ${TAVAN_WEB_URL:-http://localhost:3700}
+  scopes:
+  - openid
+  - profile
+  - email
+  - offline_access
+  - tavan.*
+  - core.me:read
+  - core.orgs:read
+  - core.notifications:read
+  - core.ai:use
+  - core.agents:write
+  - core.approvals:write
+- client_id: tavan-player
+  name: Tavan exam player
+  type: public
+  redirect_uris:
+  - ${TAVAN_PLAYER_URL:-http://localhost:3710}/api/auth/callback
+  post_logout_redirect_uris:
+  - ${TAVAN_PLAYER_URL:-http://localhost:3710}
+  scopes:
+  - openid
+  - profile
+  - email
+  - tavan.attempts:write
+- client_id: tavan-api
+  name: Tavan API
+  grant_types:
+  - client_credentials
+  scopes:
+  - platform
+  - tavan.*
+  - core.authz:read
+  - core.people:read
+  - core.orgs:read
+  - core.otp:write
+  - core.grants:write
+  - core.dsr:write
+  - core.billing:write
+  - core.notifications:write
+  - core.messages:write
+  - core.files:write
+  - core.approvals:write
+  - core.audit:write
+  - core.ai:use
+  - core.ai:write
+  - core.talent:read
+  - core.webhooks:write
+roles:
+- owner
+- admin
+- recruiter
+- hiring_manager
+- viewer
+- author
+- reviewer
+scopes:
+- name: tavan.attempts:write
+  description:
+    en: Manage your own test attempts
+    fa: مدیریت آزمون‌های خودت
+- name: tavan.badges:read
+  description:
+    en: See your badges
+    fa: دیدن نشان‌های خودت
+  agent: true
+- name: tavan.badges:write
+  description:
+    en: Manage your badges
+    fa: مدیریت نشان‌های خودت
+  agent: true
+  outside: false
+- name: tavan.assessments:read
+  description:
+    en: See the organisation's assessments
+    fa: دیدن آزمون‌های سازمان
+  agent: true
+- name: tavan.assessments:write
+  description:
+    en: Manage the organisation's assessments
+    fa: مدیریت آزمون‌های سازمان
+  agent: true
+- name: tavan.invitations:write
+  description:
+    en: Manage assessment invitations
+    fa: مدیریت دعوت‌های آزمون
+  agent: true
+- name: tavan.results:read
+  description:
+    en: See candidate results and reports
+    fa: دیدن نتایج و گزارش متقاضی‌ها
+  agent: true
+- name: tavan.items:write
+  description:
+    en: Manage the organisation's question bank
+    fa: مدیریت بانک سؤال سازمان
+  agent: true
+  outside: false
+- name: tavan.reviews:write
+  description:
+    en: Manage essay grades, integrity decisions and appeals
+    fa: مدیریت نمره‌ی تشریحی، تصمیم سلامت آزمون و اعتراض
+- name: tavan.sandbox:write
+  accepts_from:
+  - sohbat
+  description:
+    en: Manage running code snippets in the sandbox
+    fa: مدیریت اجرای کد
+  agent: true
+- name: tavan.org:admin
+  description:
+    en: Administer Tavan settings, API keys and webhooks
+    fa: مدیریت کامل تنظیمات، کلید API و وب‌هوک توان
+  agent: true
+  outside: false
+- name: tavan.ops
+  description:
+    en: 'Tavan staff operations: library, calibration, accommodations'
+    fa: 'عملیات کارشناسان توان: آزمون‌های آماده، سختی سؤال‌ها، زمان اضافه'
+  staff_only: true
+events:
+  publishes:
+  - tavan.invitation.status_changed
+  - tavan.attempt.completed
+  - tavan.attempt.scored
+  - tavan.badge.issued
+  - tavan.badge.revoked
+  consumes:
+  - core.dsr.requested
+  - core.user.deleted
+  - core.consent.revoked
+  - core.entitlement.changed
+  - core.org.closed
+  - core.member.removed
+  - core.product.installed
+  - core.product.uninstalled
+  - core.message.failed
+  - core.message.delivered
+  - core.approval.decided
+  public_data: []
+tools:
+  create_assessment: write
+  invite_to_assessment: outward
+  get_attempt_result: read
+  list_my_badges: read
+  list_assessments: read
+  run_code_snippet: write
+  search_tests: read
+  get_test: read
+  get_sample_questions: read
+  list_role_templates: read
+  get_role_template: read
+  list_programming_languages: read
+  start_practice_test: critical
+  start_badge_exam: critical
+  buy_badge_exam: critical
+  list_my_attempts: read
+  get_my_progress: read
+  get_my_exam_credits: read
+  appeal_my_result: outward
+  explain_integrity_flag: outward
+  get_my_settings: read
+  update_my_settings: write
+  export_my_data: critical
+  update_my_badge: critical
+  get_badge_linkedin_link: read
+  renew_badge: critical
+  delete_my_badge: critical
+  verify_badge: read
+  get_assessment: read
+  suggest_assessment_from_job: read
+  update_assessment: write
+  publish_assessment: outward
+  archive_assessment: outward
+  duplicate_assessment: write
+  delete_assessment: critical
+  draft_test_questions: write
+  get_assessment_statistics: read
+  list_test_invitations: read
+  get_test_invitation: read
+  resend_test_invitation: outward
+  extend_test_deadline: outward
+  cancel_test_invitation: outward
+  list_extension_requests: read
+  answer_extension_request: outward
+  list_public_test_links: read
+  create_public_test_link: outward
+  close_public_test_link: outward
+  list_assessment_results: read
+  compare_test_results: read
+  get_candidate_test_report: read
+  get_candidate_code: read
+  find_test_result: read
+  export_test_results: critical
+  list_questions: read
+  get_question: read
+  create_question: write
+  update_draft_question: write
+  update_question: critical
+  send_question_to_review: critical
+  approve_question: critical
+  reject_question: outward
+  retire_question: critical
+  check_draft_question_for_bias: write
+  check_question_for_bias: critical
+  get_question_statistics: read
+  rescore_question: critical
+  list_grading_tasks: read
+  get_grading_task: read
+  take_grading_task: write
+  return_grading_task: write
+  grade_answer: critical
+  get_integrity_report: read
+  decide_integrity_flag: critical
+  decide_appeal: critical
+  get_company_settings: read
+  update_company_settings: critical
+  get_test_usage: read
+  list_member_roles: read
+  give_member_role: critical
+  remove_member_role: critical
+  search_records: read
+agents: []
+unlimited_limit: -1
+limits:
+  employer_attempts:
+    en: Employer attempts per month
+    fa: آزمون متقاضی‌ها در ماه
+    kind: count
+    unit: attempt
+  active_assessments:
+    en: Active assessments
+    fa: آزمون فعال
+    kind: count
+  members:
+    en: Members
+    fa: عضو سازمان
+    kind: count
+  org_items:
+    en: Own questions
+    fa: سؤال اختصاصی
+    kind: count
+  ai_drafts:
+    en: AI question drafts per month
+    fa: پیش‌نویس سؤال با هوش مصنوعی در ماه
+    kind: count
+  bulk_rows:
+    en: Rows per bulk invitation
+    fa: ردیف در هر دعوت گروهی
+    kind: count
+  retention_months:
+    en: Result retention (months)
+    fa: نگه‌داری نتایج (ماه)
+    kind: count
+  sandbox_minutes:
+    en: Sandbox minutes
+    fa: دقیقه‌ی اجرای کد
+    kind: count
+    unit: sandbox_minute
+  api:
+    en: API keys
+    fa: کلید API
+    kind: flag
+  webhooks:
+    en: Webhooks
+    fa: وب‌هوک
+    kind: flag
+  sso:
+    en: Single sign-on
+    fa: SSO
+    kind: flag
+plans:
+- id: tavan-free
+  name_en: Free
+  name_fa: رایگان
+  price_month_irr: 0
+  limits:
+    employer_attempts: 15
+    active_assessments: 1
+    members: 2
+    org_items: 20
+    ai_drafts: 20
+    bulk_rows: 50
+    retention_months: 6
+    api: 0
+    webhooks: 0
+    sso: 0
+  default: true
+- id: tavan-team
+  name_en: Team
+  name_fa: تیمی
+  price_month_irr: 29000000
+  limits:
+    employer_attempts: 150
+    active_assessments: 25
+    members: 10
+    org_items: 2000
+    ai_drafts: 500
+    bulk_rows: 1000
+    retention_months: 12
+    api: 1
+    webhooks: 1
+    sso: 0
+- id: tavan-enterprise
+  name_en: Enterprise
+  name_fa: سازمانی
+  price_month_irr: 0
+  limits:
+    employer_attempts: null
+    active_assessments: null
+    members: null
+    org_items: null
+    ai_drafts: null
+    bulk_rows: 5000
+    retention_months: 24
+    api: 1
+    webhooks: 1
+    sso: 1
+  public: false
+notifications:
+  badge_issued:
+    title:
+      fa: نشان توان شما صادر شد
+      en: Your Tavan badge was issued
+    link: ${TAVAN_WEB_URL:-http://localhost:3700}/me/badges
+  badge_expiring:
+    title:
+      fa: نشان توان شما رو به انقضاست
+      en: Your Tavan badge is about to expire
+    link: ${TAVAN_WEB_URL:-http://localhost:3700}/me/badges
+  badge_revoked:
+    title:
+      fa: نشان توان شما باطل شد
+      en: Your Tavan badge was revoked
+    link: ${TAVAN_WEB_URL:-http://localhost:3700}/me/badges
+  integrity_decision:
+    title:
+      fa: تصمیم درباره‌ی بررسی سلامت آزمون
+      en: A decision on your exam integrity check
+    link: ${TAVAN_WEB_URL:-http://localhost:3700}/me/attempts/{{ attempt_id }}
+  appeal_decision:
+    title:
+      fa: نتیجه‌ی اعتراض شما
+      en: The outcome of your appeal
+    link: ${TAVAN_WEB_URL:-http://localhost:3700}/me/attempts/{{ attempt_id }}
+  accommodation_decision:
+    title:
+      fa: نتیجه‌ی درخواست زمان اضافه
+      en: The outcome of your accommodation request
+    link: ${TAVAN_WEB_URL:-http://localhost:3700}/me/attempts/{{ attempt_id }}
+  extension_requested:
+    title:
+      fa: یک متقاضی وقت بیشتری می‌خواهد
+      en: A candidate asked for more time
+    link: ${TAVAN_WEB_URL:-http://localhost:3700}/org/assessments/{{ assessment_id }}
+  review_due:
+    title:
+      fa: مهلت یک بررسی رو به پایان است
+      en: A review item is close to its deadline
+    link: ${TAVAN_WEB_URL:-http://localhost:3700}/org/review
