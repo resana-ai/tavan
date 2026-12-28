@@ -1,0 +1,296 @@
+# Override these defaults with an environment-specific values file.
+# values.schema.json validates the merged values.
+
+environment: production
+team: tavan
+
+image:
+  registry: ghcr.io
+  repository: resana-ai/tavan
+  tag: "" # defaults to .Chart.AppVersion
+  digests: {}
+  requireDigests: false
+  pullPolicy: IfNotPresent
+
+host: tavan.resana.ai
+gateway: { name: public, namespace: envoy-gateway-system, sectionName: https }
+
+kafka:
+  bootstrap: kafka-bootstrap.kafka.svc:9092
+
+components:
+  # tavan-web: candidate and employer dashboards, the catalogue and the public badge page (SSR, light).
+  web:
+    enabled: true
+    port: 3700
+    path: /
+    replicas: 2
+    env:
+      # Kubernetes sets HOSTNAME to the pod name, and Next's standalone server listens on it
+      HOSTNAME: "0.0.0.0"
+      PORT: "3700"
+    resources: { requests: { cpu: 100m, memory: 192Mi }, limits: { memory: 384Mi } }
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 8, targetCPU: 70 }
+    pdb: { minAvailable: 1 }
+    probes: { liveness: /api/healthz, readiness: /api/healthz }
+    ingressFrom: [gateway]
+    egressTo: [api, identity, otel]
+  # tavan-player: the exam player on its own host, so exam traffic scales apart and its attack surface stays small.
+  # No third-party origins; the attempt token lives in an httpOnly cookie (ADR 0005).
+  player:
+    enabled: true
+    port: 3710
+    host: play.tavan.resana.ai
+    path: /
+    replicas: 3
+    env:
+      APP_URL: https://play.tavan.resana.ai # gitops sets the environment's player host
+      WEB_URL: https://tavan.resana.ai
+      HOSTNAME: "0.0.0.0"
+      PORT: "3710"
+    resources: { requests: { cpu: 150m, memory: 192Mi }, limits: { memory: 384Mi } }
+    autoscaling: { enabled: true, minReplicas: 3, maxReplicas: 24, targetCPU: 60 }
+    pdb: { minAvailable: 2 }
+    probes: { liveness: /api/healthz, readiness: /api/healthz }
+    ingressFrom: [gateway]
+    egressTo: [api, identity, otel]
+  api:
+    enabled: true
+    port: 8000
+    path: /api
+    rewritePrefix: / # FastAPI runs with root_path=/api
+    args: ["tavan_api"]
+    replicas: 3
+    resources: { requests: { cpu: 250m, memory: 256Mi }, limits: { memory: 512Mi } }
+    autoscaling: { enabled: true, minReplicas: 3, maxReplicas: 20, targetCPU: 65 }
+    pdb: { minAvailable: 2 }
+    probes: { liveness: /livez, readiness: /readyz, startup: /livez }
+    metrics: true
+    ingressFrom: [gateway, web, player, grader, monitoring]
+    egressTo: [postgres, valkey, kafka, core, identity, otel]
+  # The transactional outbox -> Kafka as CloudEvents (tavan.*); replicas claim rows with SKIP LOCKED.
+  relay:
+    enabled: true
+    image: api
+    args: ["tavan_api.events.relay"]
+    replicas: 1
+    resources: { requests: { cpu: 50m, memory: 160Mi }, limits: { memory: 320Mi } }
+    terminationGracePeriodSeconds: 30
+    ingressFrom: []
+    egressTo: [postgres, kafka, otel]
+  # Core events (core.*), idempotent through processed_events; KEDA follows the lag.
+  consumer:
+    enabled: true
+    image: api
+    args: ["tavan_api.events.consumer"]
+    replicas: 1
+    resources: { requests: { cpu: 100m, memory: 192Mi }, limits: { memory: 384Mi } }
+    keda:
+      { enabled: true, minReplicas: 1, maxReplicas: 4, topic: core.dsr, consumerGroup: tavan-api, lagThreshold: "100" }
+    terminationGracePeriodSeconds: 30
+    ingressFrom: []
+    egressTo: [postgres, kafka, core, identity, otel]
+  # tavan-grader (with the integrity module): scores attempts from tavan.attempt.completed, estimates IRT parameters,
+  # compares code; publishes tavan.attempt.scored.
+  grader:
+    enabled: true
+    port: 8000
+    args: ["tavan_grader"]
+    replicas: 2
+    resources: { requests: { cpu: 200m, memory: 256Mi }, limits: { memory: 512Mi } }
+    keda:
+      {
+        enabled: true,
+        minReplicas: 2,
+        maxReplicas: 10,
+        topic: tavan.attempt,
+        consumerGroup: tavan-grader,
+        lagThreshold: "50",
+      }
+    probes: { liveness: /livez, readiness: /readyz }
+    metrics: true
+    terminationGracePeriodSeconds: 60
+    ingressFrom: [monitoring]
+    egressTo: [postgres, kafka, api, core, otel, object-store]
+  # tavan-sandbox: runs candidates' code. A separate node pool with RuntimeClass gVisor, deny-all egress, read-only root,
+  # no service-account token. KEDA scales on the Redis Streams queue length (docs/adr/0004-sandbox-hardening.md).
+  # Off until the jail is proven on the real cluster (docs/runbooks/sandbox-queue.md, "Switching it on").
+  # Turn on together with config.TAVAN_SANDBOX_MODE: "queue".
+  sandbox:
+    enabled: false
+    port: 8702
+    image: sandbox
+    args: ["tavan_sandbox"]
+    replicas: 3
+    runtimeClassName: gvisor
+    nodeSelector: { resana.ai/pool: sandbox }
+    tolerations: [{ key: resana.ai/sandbox, operator: Exists, effect: NoSchedule }]
+    env: { TAVAN_SANDBOX_ISOLATION: process } # gVisor and the NetworkPolicy already isolate the pod; see the ADR
+    resources: { requests: { cpu: "1", memory: 1Gi }, limits: { memory: 2Gi } }
+    probes: { liveness: /livez, readiness: /readyz }
+    metrics: true
+    keda:
+      {
+        enabled: true,
+        minReplicas: 3,
+        maxReplicas: 40,
+        redisStream: tavan:runs,
+        redisDatabase: "21",
+        consumerGroup: sandbox,
+        lagThreshold: "4",
+      }
+    terminationGracePeriodSeconds: 30
+    ingressFrom: [monitoring]
+    egressTo: [valkey]
+
+# One CronJob per row of the "background jobs" table of the product doc (python -m <module>);
+# every job is idempotent (a rerun after a crash changes nothing twice). The local stack runs them all with
+# `python -m tavan_api.jobs.scheduler`.
+cronJobs:
+  - { name: auto-submit, schedule: "* * * * *", args: ["tavan_api.jobs.auto_submit"] }
+  - { name: expire-invitations, schedule: "5 * * * *", args: ["tavan_api.jobs.expire_invitations"] }
+  - { name: send-reminders, schedule: "*/15 * * * *", args: ["tavan_api.jobs.send_reminders"] }
+  - { name: abandon-practice, schedule: "20 0 * * *", args: ["tavan_api.jobs.abandon_practice"] }
+  - { name: purge-previews, schedule: "15 * * * *", args: ["tavan_api.jobs.purge_previews"] }
+  - { name: warm-cache, schedule: "*/10 * * * *", args: ["tavan_api.jobs.warm_cache"] }
+  - { name: leak-watch, schedule: "40 3 * * *", args: ["tavan_api.jobs.leak_watch"] }
+  - { name: meter-usage, schedule: "37 * * * *", args: ["tavan_api.jobs.meter_usage"] }
+  - { name: review-deadlines, schedule: "50 * * * *", args: ["tavan_api.jobs.review_deadlines"] }
+  - { name: badge-expiry, schedule: "10 5 * * *", args: ["tavan_api.jobs.badge_expiry"] }
+  - { name: publish-status-lists, schedule: "*/5 * * * *", args: ["tavan_api.jobs.publish_status_lists"] }
+  - { name: retention, schedule: "0 4 * * *", args: ["tavan_api.jobs.retention"] }
+  - { name: grader-calibrate, schedule: "30 2 * * *", component: grader, args: ["tavan_grader.jobs.calibrate"] }
+  - {
+      name: grader-batch-similarity,
+      schedule: "*/30 * * * *",
+      component: grader,
+      args: ["tavan_grader.jobs.batch_similarity"],
+    }
+  - { name: grader-retention, schedule: "15 4 * * *", component: grader, args: ["tavan_grader.jobs.retention"] }
+
+migrations:
+  enabled: true
+  component: api
+  args: ["tavan_api.migrate", "upgrade", "head"]
+
+jobResources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 512Mi } }
+
+smokeTest:
+  component: api
+
+# Non-secret settings shared by every component (values may use templates).
+config:
+  TAVAN_ENV: '{{ .Values.environment | replace "production" "prod" }}'
+  TAVAN_ROOT_PATH: /api
+  TAVAN_PUBLIC_URL: "https://{{ .Values.host }}"
+  TAVAN_PLAYER_URL: "https://{{ .Values.components.player.host }}"
+  TAVAN_REDIS_URL: redis://valkey.valkey.svc:6379/20
+  TAVAN_SANDBOX_REDIS_URL: redis://valkey.valkey.svc:6379/21
+  TAVAN_SANDBOX_MODE: "off" # "queue" together with components.sandbox.enabled
+  TAVAN_KAFKA_BOOTSTRAP: "{{ .Values.kafka.bootstrap }}"
+  TAVAN_OIDC_ISSUER: https://core.resana.ai
+  TAVAN_OIDC_JWKS_URL: https://core.resana.ai/.well-known/jwks.json
+  TAVAN_OIDC_AUDIENCE: tavan
+  TAVAN_PLATFORM_MODE: http
+  TAVAN_PLATFORM_API_URL: http://core.core.svc:8080/platform/v1
+  TAVAN_PLATFORM_TOKEN_URL: https://core.resana.ai/oauth/token
+  TAVAN_PLATFORM_CLIENT_ID: tavan-api
+  TAVAN_CORE_REGISTER: "false" # the manifest (deploy/resana/product.yaml) is how Core learns about Tavan
+  TAVAN_OTEL_ENDPOINT: http://otel-collector.observability.svc:4318
+  TAVAN_MCP_ALLOWED_HOSTS: '["{{ .Values.host }}","{{ .Release.Name }}-api.{{ .Release.Namespace }}.svc:8000"]'
+  TAVAN_GRADER_ENV: '{{ .Values.environment | replace "production" "prod" }}'
+  TAVAN_GRADER_API_URL: "http://{{ .Release.Name }}-api:8000"
+  TAVAN_GRADER_KAFKA_BOOTSTRAP: "{{ .Values.kafka.bootstrap }}"
+  API_INTERNAL_URL: "http://{{ .Release.Name }}-api:8000"
+  PUBLIC_API_URL: "https://{{ .Values.host }}/api"
+  APP_URL: "https://{{ .Values.host }}"
+  PLAYER_URL: "https://{{ .Values.components.player.host }}"
+  OIDC_ISSUER: https://core.resana.ai
+  OIDC_CLIENT_ID: tavan-web
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability.svc:4318
+
+# Vault KV path read by External Secrets: TAVAN_SECRET_KEY, TAVAN_ANSWER_KEY_SECRET (the answer key and hidden tests
+# are encrypted with a separate key), TAVAN_BADGE_SIGNING_KEY (the issuer's did:web key), TAVAN_PLATFORM_CLIENT_SECRET,
+# TAVAN_INTERNAL_TOKEN, TAVAN_GRADER_INTERNAL_TOKEN, SESSION_SECRET, pg_username, pg_password.
+secrets:
+  store: vault
+  storeKind: ClusterSecretStore
+  path: products/tavan
+  refreshInterval: 1h
+  databaseUrlKey: TAVAN_DATABASE_URL
+
+postgres:
+  enabled: true
+  instances: 3
+  storage: 50Gi
+  database: tavan
+  owner: tavan
+  poolerInstances: 2
+  parameters: { max_connections: "200", shared_buffers: "1GB" }
+  backups: { enabled: true, objectStore: tavan-backups }
+
+networkPolicy:
+  enabled: true
+  monitoringNamespace: monitoring
+  # Named egress targets that components list in egressTo (components and "postgres" are built in).
+  targets:
+    kafka:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kafka } } }]
+      ports: [{ port: 9092, protocol: TCP }]
+    core:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: core } } }]
+      ports: [{ port: 8080, protocol: TCP }]
+    identity:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: core } } }]
+      ports: [{ port: 8080, protocol: TCP }, { port: 443, protocol: TCP }]
+    valkey:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: valkey } } }]
+      ports: [{ port: 6379, protocol: TCP }]
+    otel:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: observability } } }]
+      ports: [{ port: 4317, protocol: TCP }, { port: 4318, protocol: TCP }]
+    object-store:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: storage } } }]
+      ports: [{ port: 9000, protocol: TCP }]
+  jobEgressTo: [postgres, kafka, core, identity, otel, api]
+
+# Production canary for the API and both web apps (gitops turns this on per environment).
+rollouts:
+  enabled: false
+  components: [api, web, player]
+  prometheus: http://prometheus.monitoring.svc:9090
+
+# SLOs of the product doc, as code (Sloth). {{ .service }} is the component's service name.
+slos:
+  - component: api
+    name: availability
+    objective: 99.9
+    description: Tavan API answers without server errors
+    alert: TavanApiAvailability
+    runbook: api-availability
+    errorQuery: 'sum(rate(http_server_request_duration_seconds_count{service="{{ .service }}",http_response_status_code=~"5.."}[{{ "{{" }}.window{{ "}}" }}]))'
+    totalQuery: 'sum(rate(http_server_request_duration_seconds_count{service="{{ .service }}"}[{{ "{{" }}.window{{ "}}" }}]))'
+  - component: api
+    name: answer-save-latency
+    objective: 99
+    description: 95% of answer saves finish within 300 ms and none is lost
+    alert: TavanAnswerSaveLatency
+    runbook: answer-save-latency
+    errorQuery: 'sum(rate(http_server_request_duration_seconds_count{service="{{ .service }}",http_route="/v1/attempts/{attempt_id}/responses/{item_id}"}[{{ "{{" }}.window{{ "}}" }}])) - sum(rate(http_server_request_duration_seconds_bucket{service="{{ .service }}",http_route="/v1/attempts/{attempt_id}/responses/{item_id}",le="0.3"}[{{ "{{" }}.window{{ "}}" }}]))'
+    totalQuery: 'sum(rate(http_server_request_duration_seconds_count{service="{{ .service }}",http_route="/v1/attempts/{attempt_id}/responses/{item_id}"}[{{ "{{" }}.window{{ "}}" }}]))'
+  - component: sandbox
+    name: queue-wait
+    objective: 95
+    description: Sample runs wait less than 2 seconds in the queue under normal load
+    alert: TavanSandboxQueueWait
+    runbook: sandbox-queue
+    errorQuery: 'sum(rate(tavan_sandbox_queue_wait_seconds_count[{{ "{{" }}.window{{ "}}" }}])) - sum(rate(tavan_sandbox_queue_wait_seconds_bucket{le="2"}[{{ "{{" }}.window{{ "}}" }}]))'
+    totalQuery: 'sum(rate(tavan_sandbox_queue_wait_seconds_count[{{ "{{" }}.window{{ "}}" }}]))'
+  - component: grader
+    name: scoring
+    objective: 99
+    description: Closed-question attempts are scored within 60 seconds of submitting
+    alert: TavanScoring
+    runbook: scoring-lag
+    errorQuery: 'sum(rate(tavan_grader_attempts_total{outcome="error"}[{{ "{{" }}.window{{ "}}" }}]))'
+    totalQuery: 'sum(rate(tavan_grader_attempts_total[{{ "{{" }}.window{{ "}}" }}]))'
