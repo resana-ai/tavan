@@ -1,0 +1,213 @@
+# External Resana Core and data services. Use this file alone. See docs/external-core.md.
+name: resana-tavan
+
+x-api: &api
+  build: { context: ., dockerfile: deploy/docker/python.Dockerfile, args: { APP: api } }
+  restart: unless-stopped
+  env_file:
+    - path: "${TAVAN_EXTRA_ENV_FILE:-./.env.production.local}"
+      required: false
+  environment: &api-env
+    TAVAN_ENV: "prod"
+    TAVAN_PORT: "8000"
+    TAVAN_SOHBAT_ENABLED: "${TAVAN_SOHBAT_ENABLED:-false}"
+    TAVAN_PLATFORM_MODE: "http"
+    TAVAN_PUBLIC_URL: "${TAVAN_WEB_URL:?required}"
+    TAVAN_PLAYER_URL: "${TAVAN_PLAYER_URL:?required}"
+    TAVAN_OIDC_ISSUER: "${CORE_PUBLIC_URL:?required}"
+    TAVAN_OIDC_JWKS_URL: "${CORE_INTERNAL_URL:?required}/.well-known/jwks.json"
+    TAVAN_PLATFORM_API_URL: "${CORE_INTERNAL_URL:?required}/platform/v1"
+    TAVAN_PLATFORM_TOKEN_URL: "${CORE_INTERNAL_URL:?required}/oauth/token"
+    TAVAN_PLATFORM_CLIENT_ID: "tavan-api"
+    TAVAN_PLATFORM_CLIENT_SECRET: "${TAVAN_PLATFORM_CLIENT_SECRET:?required}"
+    TAVAN_DATABASE_URL: "${TAVAN_DATABASE_URL:?required}"
+    TAVAN_REDIS_URL: "${TAVAN_REDIS_URL:?required}"
+    TAVAN_KAFKA_BOOTSTRAP: "${KAFKA_BOOTSTRAP:?required}"
+    TAVAN_SECRET_KEY: "${TAVAN_SECRET_KEY:?required}"
+    TAVAN_ANSWER_KEY_SECRET: "${TAVAN_ANSWER_KEY_SECRET:?required}"
+    TAVAN_BADGE_SIGNING_KEY: "${TAVAN_BADGE_SIGNING_KEY:?required}"
+    TAVAN_INTERNAL_TOKEN: "${TAVAN_INTERNAL_TOKEN:?required}"
+    TAVAN_SANDBOX_MODE: "${TAVAN_SANDBOX_MODE:-off}"
+    TAVAN_BADGE_ISSUER_DID: "${TAVAN_BADGE_ISSUER_DID:?required}"
+    TAVAN_DEV_TOOLS: "false"
+  depends_on:
+    tavan-migrate: { condition: service_completed_successfully }
+    # Assessment overview and results read tavan_grader.scores, including for drafts.
+    tavan-grader-migrate: { condition: service_completed_successfully }
+
+services:
+  tavan-migrate:
+    networks:
+      resana-production:
+        aliases: [tavan-migrate]
+    build: { context: ., dockerfile: deploy/docker/python.Dockerfile, args: { APP: api } }
+    command: ["tavan_api.migrate", "upgrade", "head"]
+    restart: "no"
+    environment:
+      <<: *api-env
+      TAVAN_DATABASE_URL: "${TAVAN_MIGRATION_DATABASE_URL:?required}"
+
+  tavan-api:
+    networks:
+      resana-production:
+        aliases: [tavan-api]
+    <<: *api
+    command: ["tavan_api"]
+    expose: ["8000"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz',timeout=4)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  tavan-relay:
+    networks:
+      resana-production:
+        aliases: [tavan-relay]
+    <<: *api
+    command: ["tavan_api.events.relay"]
+
+  tavan-consumer:
+    networks:
+      resana-production:
+        aliases: [tavan-consumer]
+    <<: *api
+    command: ["tavan_api.events.consumer"]
+
+  tavan-scheduler:
+    networks:
+      resana-production:
+        aliases: [tavan-scheduler]
+    <<: *api
+    command: ["tavan_api.jobs.scheduler"]
+
+  tavan-grader-migrate:
+    networks:
+      resana-production:
+        aliases: [tavan-grader-migrate]
+    build: { context: ., dockerfile: deploy/docker/python.Dockerfile, args: { APP: grader } }
+    command: ["tavan_grader.migrate", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      tavan-migrate: { condition: service_completed_successfully }
+    environment:
+      TAVAN_GRADER_DATABASE_URL: "${TAVAN_MIGRATION_DATABASE_URL:?required}"
+
+  tavan-grader:
+    networks:
+      resana-production:
+        aliases: [tavan-grader]
+    restart: unless-stopped
+    env_file:
+      - path: "${TAVAN_EXTRA_ENV_FILE:-./.env.production.local}"
+        required: false
+    build: { context: ., dockerfile: deploy/docker/python.Dockerfile, args: { APP: grader } }
+    command: ["tavan_grader"]
+    depends_on:
+      tavan-api: { condition: service_healthy }
+      tavan-grader-migrate: { condition: service_completed_successfully }
+    environment:
+      TAVAN_GRADER_ENV: "prod"
+      TAVAN_GRADER_API_URL: "http://tavan-api:8000"
+      TAVAN_GRADER_INTERNAL_TOKEN: "${TAVAN_INTERNAL_TOKEN:?required}"
+      TAVAN_GRADER_PUBLIC_URL: "${TAVAN_WEB_URL:?required}"
+      TAVAN_GRADER_DATABASE_URL: "${TAVAN_GRADER_DATABASE_URL:?required}"
+      TAVAN_GRADER_KAFKA_BOOTSTRAP: "${KAFKA_BOOTSTRAP:?required}"
+      TAVAN_GRADER_PLATFORM_API_URL: "${CORE_INTERNAL_URL:?required}/platform/v1"
+      TAVAN_GRADER_PLATFORM_TOKEN_URL: "${CORE_INTERNAL_URL:?required}/oauth/token"
+      TAVAN_GRADER_PLATFORM_CLIENT_ID: "tavan-api"
+      TAVAN_GRADER_PLATFORM_CLIENT_SECRET: "${TAVAN_PLATFORM_CLIENT_SECRET:?required}"
+
+  tavan-grader-scheduler:
+    networks:
+      resana-production:
+        aliases: [tavan-grader-scheduler]
+    restart: unless-stopped
+    env_file:
+      - path: "${TAVAN_EXTRA_ENV_FILE:-./.env.production.local}"
+        required: false
+    build: { context: ., dockerfile: deploy/docker/python.Dockerfile, args: { APP: grader } }
+    command: ["tavan_grader.jobs.scheduler"]
+    depends_on:
+      tavan-api: { condition: service_healthy }
+      tavan-grader-migrate: { condition: service_completed_successfully }
+    environment:
+      TAVAN_GRADER_ENV: "prod"
+      TAVAN_GRADER_API_URL: "http://tavan-api:8000"
+      TAVAN_GRADER_INTERNAL_TOKEN: "${TAVAN_INTERNAL_TOKEN:?required}"
+      TAVAN_GRADER_PUBLIC_URL: "${TAVAN_WEB_URL:?required}"
+      TAVAN_GRADER_DATABASE_URL: "${TAVAN_GRADER_DATABASE_URL:?required}"
+      TAVAN_GRADER_KAFKA_BOOTSTRAP: "${KAFKA_BOOTSTRAP:?required}"
+      TAVAN_GRADER_PLATFORM_API_URL: "${CORE_INTERNAL_URL:?required}/platform/v1"
+      TAVAN_GRADER_PLATFORM_TOKEN_URL: "${CORE_INTERNAL_URL:?required}/oauth/token"
+      TAVAN_GRADER_PLATFORM_CLIENT_ID: "tavan-api"
+      TAVAN_GRADER_PLATFORM_CLIENT_SECRET: "${TAVAN_PLATFORM_CLIENT_SECRET:?required}"
+
+  tavan-library:
+    networks:
+      resana-production:
+        aliases: [tavan-library]
+    <<: *api
+    profiles: [library]
+    command: ["tavan_api.seed"]
+    restart: "no"
+
+  tavan-web:
+    networks:
+      resana-production:
+        aliases: [tavan-web]
+    build: { context: ., dockerfile: deploy/docker/next.Dockerfile, args: { APP: web } }
+    restart: unless-stopped
+    expose: ["3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "4", "-O", "/dev/null", "http://127.0.0.1:3000/api/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+    depends_on:
+      tavan-api: { condition: service_healthy }
+    environment:
+      API_INTERNAL_URL: "http://tavan-api:8000"
+      APP_URL: "${TAVAN_WEB_URL:?required}"
+      PLAYER_URL: "${TAVAN_PLAYER_URL:?required}"
+      OIDC_ISSUER: "${CORE_INTERNAL_URL:?required}"
+      OIDC_PUBLIC_ISSUER: "${CORE_PUBLIC_URL:?required}"
+      OIDC_CLIENT_ID: "tavan-web"
+      SESSION_SECRET: "${TAVAN_WEB_SESSION_SECRET:?required}"
+      RESANA_COPILOT_URL: "${CORE_PUBLIC_URL:?required}/copilot"
+      PUBLIC_API_URL: "${TAVAN_PUBLIC_API_URL:?required}"
+
+  tavan-player:
+    networks:
+      resana-production:
+        aliases: [tavan-player]
+    build: { context: ., dockerfile: deploy/docker/next.Dockerfile, args: { APP: player } }
+    restart: unless-stopped
+    expose: ["3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "4", "-O", "/dev/null", "http://127.0.0.1:3000/api/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+    depends_on:
+      tavan-api: { condition: service_healthy }
+    environment:
+      API_INTERNAL_URL: "http://tavan-api:8000"
+      APP_URL: "${TAVAN_PLAYER_URL:?required}"
+      WEB_URL: "${TAVAN_WEB_URL:?required}"
+      OIDC_ISSUER: "${CORE_INTERNAL_URL:?required}"
+      OIDC_PUBLIC_ISSUER: "${CORE_PUBLIC_URL:?required}"
+      OIDC_CLIENT_ID: "tavan-player"
+      SESSION_SECRET: "${TAVAN_PLAYER_SESSION_SECRET:?required}"
+
+networks:
+  # Coolify reads the network name before environment expansion. Override with a second YAML file.
+  resana-production:
+    name: resana-production
+    external: true
