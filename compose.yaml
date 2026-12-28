@@ -1,0 +1,182 @@
+# `make dev` — the whole product on a laptop: apps, data and a stand-in for "Sign in with Resana" (pick a persona).
+# Docker Hub images come through ${MIRROR} (a Harbor proxy inside Iran). Host ports: 3700 (web), 3710 (player),
+# 8700 (API), 8790 (dev identity), 8702/8701 (sandbox/grader metrics), 5432, 6379, 19092.
+# The dev identity stands for Core; on the Resana Hire Stack, Core v2 is the issuer instead (docs/stack.md).
+name: tavan
+
+x-python: &python
+  build:
+    context: .
+    dockerfile: deploy/docker/python.Dockerfile
+    args: { APP: api, MIRROR: "${MIRROR:-docker.io}" }
+  image: tavan/api:dev
+  env_file: [.env.dev]
+  environment: &env
+    TAVAN_DEV_TOOLS: "true"
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    valkey: { condition: service_healthy }
+    redpanda: { condition: service_healthy }
+
+services:
+  migrate:
+    build:
+      context: .
+      dockerfile: deploy/docker/python.Dockerfile
+      args: { APP: api, MIRROR: "${MIRROR:-docker.io}" }
+    image: tavan/api:dev
+    env_file: [.env.dev]
+    command: ["tavan_api.migrate", "upgrade", "head"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *python
+    command: ["tavan_api"]
+    ports: ["${API_PORT:-8700}:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz')"]
+      interval: 5s
+      retries: 30
+    develop:
+      watch:
+        - { action: rebuild, path: apps/api/src }
+        - { action: rebuild, path: packages/py-common/src }
+
+  relay: # the outbox → Kafka (CloudEvents)
+    <<: *python
+    command: ["tavan_api.events.relay"]
+
+  consumer: # Core events from Kafka, idempotent through processed_events
+    <<: *python
+    command: ["tavan_api.events.consumer"]
+
+  scheduler: # auto-submit, reminders, invitation expiry, status lists, retention… (the CronJobs, on their intervals)
+    <<: *python
+    command: ["tavan_api.jobs.scheduler"]
+
+  grader: # scoring, IRT calibration, the integrity module
+    build:
+      context: .
+      dockerfile: deploy/docker/python.Dockerfile
+      args: { APP: grader, MIRROR: "${MIRROR:-docker.io}" }
+    image: tavan/grader:dev
+    command: ["tavan_grader"]
+    env_file: [.env.dev]
+    depends_on:
+      api: { condition: service_healthy }
+
+  sandbox: # runs candidates' code in throwaway namespaces; on Kubernetes it runs under gVisor (ADR 0004)
+    build:
+      context: .
+      dockerfile: deploy/docker/sandbox.Dockerfile
+      args: { MIRROR: "${MIRROR:-docker.io}" }
+    image: tavan/sandbox:dev
+    command: ["tavan_sandbox"]
+    env_file: [.env.dev]
+    cap_add: [SYS_ADMIN] # unshare(2) for the per-run namespaces; the dev stand-in for the gVisor pod
+    security_opt: ["seccomp=unconfined", "apparmor=unconfined"]
+    depends_on:
+      valkey: { condition: service_healthy }
+
+  seed: # make seed-demo: the library is seeded by the migration job; this adds fictional demo data
+    <<: *python
+    command: ["tavan_api.seed"]
+    profiles: [demo]
+    restart: "no"
+    depends_on:
+      api: { condition: service_healthy }
+
+  web: # dashboards, the catalogue and the public badge page
+    build:
+      context: .
+      dockerfile: deploy/docker/next.Dockerfile
+      args: { APP: web, MIRROR: "${MIRROR:-docker.io}" }
+    image: tavan/web:dev
+    environment:
+      API_INTERNAL_URL: http://api:8000
+      PUBLIC_API_URL: http://localhost:${API_PORT:-8700}
+      ENVIRONMENT: development
+      APP_URL: http://localhost:${WEB_PORT:-3700}
+      PLAYER_URL: http://localhost:${PLAYER_PORT:-3710}
+      OIDC_ISSUER: http://oidc:8790/resana
+      OIDC_PUBLIC_ISSUER: http://localhost:${OIDC_PORT:-8790}/resana
+      OIDC_CLIENT_ID: tavan-web
+      DEV_TOOLS: "true"
+      SESSION_SECRET: dev-only-session-secret-dev-only-session
+      PORT: "3700"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ""
+    ports: ["${WEB_PORT:-3700}:3700"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3700/api/healthz"]
+      interval: 5s
+      retries: 30
+    depends_on:
+      api: { condition: service_healthy }
+      oidc: { condition: service_started }
+
+  player: # the exam player: a separate minimal app
+    build:
+      context: .
+      dockerfile: deploy/docker/next.Dockerfile
+      args: { APP: player, MIRROR: "${MIRROR:-docker.io}" }
+    image: tavan/player:dev
+    environment:
+      API_INTERNAL_URL: http://api:8000
+      ENVIRONMENT: development
+      APP_URL: http://localhost:${PLAYER_PORT:-3710}
+      WEB_URL: http://localhost:${WEB_PORT:-3700}
+      OIDC_ISSUER: http://oidc:8790/resana
+      OIDC_PUBLIC_ISSUER: http://localhost:${OIDC_PORT:-8790}/resana
+      OIDC_CLIENT_ID: tavan-player
+      SESSION_SECRET: dev-only-session-secret-dev-only-session
+      PORT: "3710"
+    ports: ["${PLAYER_PORT:-3710}:3710"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3710/api/healthz"]
+      interval: 5s
+      retries: 30
+    depends_on:
+      api: { condition: service_healthy }
+
+  oidc: # stands in for "Sign in with Resana": pick a persona of the API's in-process Core stand-in
+    <<: *python
+    command: ["tavan_api.devtools.oidc", "--port", "8790", "--issuer", "http://oidc:8790/resana"]
+    depends_on: {}
+    ports: ["${OIDC_PORT:-8790}:8790"]
+
+  postgres:
+    image: ${MIRROR:-docker.io}/library/postgres:18-alpine
+    environment: { POSTGRES_PASSWORD: postgres }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U tavan -d tavan"], interval: 3s, retries: 30 }
+    ports: ["${PG_PORT:-5432}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./deploy/compose/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  valkey:
+    image: ${MIRROR:-docker.io}/valkey/valkey:8-alpine
+    healthcheck: { test: ["CMD", "valkey-cli", "ping"], interval: 3s, retries: 30 }
+    ports: ["${VALKEY_PORT:-6379}:6379"]
+
+  redpanda:
+    image: ${MIRROR:-docker.io}/redpandadata/redpanda:latest
+    command:
+      [
+        redpanda,
+        start,
+        --mode,
+        dev-container,
+        --smp,
+        "1",
+        --memory,
+        512M,
+        "--kafka-addr",
+        "PLAINTEXT://0.0.0.0:9092",
+        "--advertise-kafka-addr",
+        "PLAINTEXT://redpanda:9092",
+      ]
+    healthcheck: { test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"], interval: 5s, retries: 30 }
+
+volumes:
+  pgdata:
