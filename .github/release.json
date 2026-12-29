@@ -1,0 +1,12 @@
+{
+  "chart": "tavan",
+  "images": [
+    "api",
+    "grader",
+    "sandbox",
+    "web",
+    "player"
+  ],
+  "openapi": "contracts/openapi/tavan-api.json",
+  "use_repository_name": true
+}
