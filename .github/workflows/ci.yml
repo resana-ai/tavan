@@ -129,6 +129,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Generate private development settings for this run
+        run: uv run python scripts/gen_dev_env.py
       - name: Start the whole product with demo data
         run: docker compose up --build --detach --wait && docker compose run --rm seed
         env:
@@ -141,24 +143,24 @@ jobs:
       - name: End-to-end + accessibility (axe) — the exam player
         run: pnpm --filter player e2e --project=desktop-fa --project=mobile-fa --project=desktop-en
         env:
-          BASE_URL: http://localhost:3002
-          API_URL: http://localhost:8000
-          OIDC_URL: http://localhost:8080
+          BASE_URL: http://localhost:3710
+          API_URL: http://localhost:8700
+          OIDC_URL: http://localhost:8790
       - name: Lighthouse budgets (performance and accessibility ≥ 0.95)
         run: |
           pnpm --filter web exec lhci autorun
-          pnpm --filter player exec lhci autorun
+          (cd apps/player && ../web/node_modules/.bin/lhci autorun)
       # Last: thousands of generated writes as the demo admin rewrite the demo data the tests above use.
       # Staff routes take a person's token and public routes refuse one, so the two are fuzzed apart.
       - name: Contract fuzzing (Schemathesis), the web app signed in as the demo admin
         run: |
           TOKEN=$(./scripts/dev-token.sh admin)
-          uvx schemathesis==4.32.0 run http://localhost:8000/openapi.json --exclude-path-regex '^/v1/public/' \
+          uvx schemathesis==4.32.0 run http://localhost:8700/openapi.json --exclude-path-regex '^/v1/public/' \
             --checks not_a_server_error,status_code_conformance,content_type_conformance,response_headers_conformance,response_schema_conformance \
             --max-examples 50 --header "Authorization: Bearer ${TOKEN}" --header "X-Resana-Org: org_demo"
       - name: Contract fuzzing (Schemathesis), the public routes signed out
         run: |
-          uvx schemathesis==4.32.0 run http://localhost:8000/openapi.json --include-path-regex '^/v1/public/' \
+          uvx schemathesis==4.32.0 run http://localhost:8700/openapi.json --include-path-regex '^/v1/public/' \
             --checks not_a_server_error,status_code_conformance,content_type_conformance,response_headers_conformance,response_schema_conformance \
             --max-examples 50
       - if: failure()

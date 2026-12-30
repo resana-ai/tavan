@@ -46,6 +46,7 @@ test-integration: ## API tests against a real PostgreSQL 18
 	uv run pytest -m integration
 
 e2e: ## end-to-end and accessibility checks of both web apps against the compose stack with demo data
+	uv run python scripts/gen_dev_env.py
 	docker compose up --build --detach --wait && docker compose run --rm seed
 	pnpm --filter web e2e --project=desktop-fa --project=mobile-fa --project=desktop-en
 	BASE_URL=http://localhost:3710 API_URL=http://localhost:8700 OIDC_URL=http://localhost:8790 \
