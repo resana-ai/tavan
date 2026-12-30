@@ -238,6 +238,7 @@ const messages = {
         "This assessment has no questions of your own. For library questions you see only the result of each part.",
       ],
       candidateAnswer: ["پاسخ متقاضی", "Candidate's answer"],
+      candidateCode: ["کد متقاضی · پاسخ {n}", "Candidate code · response {n}"],
       dates: ["تاریخ تکمیل", "Completed"],
       revision: ["بازنگری {n}", "Revision {n}"],
       level: ["سطح", "Level"],

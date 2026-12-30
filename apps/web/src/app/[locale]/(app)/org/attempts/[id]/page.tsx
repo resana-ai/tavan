@@ -8,6 +8,7 @@ import { notFound } from "next/navigation";
 import { getLocale, getTranslations, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 import { AppLink } from "@/components/app-link";
+import { CodeExcerpt } from "@/components/code-excerpt";
 import { Guard } from "@/components/forbidden";
 import { Status } from "@/components/status";
 import { get } from "@/lib/call";
@@ -94,18 +95,14 @@ async function ReportView({ id, application }: { id: string; application?: strin
               <p className="text-sm text-muted">{t("noOwn")}</p>
             ) : (
               <ul className="flex flex-col gap-4">
-                {r.own_questions.map((q) => (
-                  <li key={q.item_id}>
+                {r.own_questions.map((q, i) => (
+                  <li key={q.item_id} className="min-w-0 [overflow-wrap:anywhere]">
                     <p className="font-medium">{q.body_md}</p>
                     <p className="mt-1 text-sm">
                       <span className="text-muted">{t("candidateAnswer")}: </span>
                       <span dir="auto">{typeof q.answer === "string" ? q.answer : JSON.stringify(q.answer)}</span>
                     </p>
-                    {q.code ? (
-                      <pre dir="ltr" className="mt-2 overflow-x-auto rounded-md bg-surface-2 p-3 text-xs">
-                        {q.code}
-                      </pre>
-                    ) : null}
+                    {q.code ? <CodeExcerpt label={t("candidateCode", { n: f.digits(i + 1) })} code={q.code} /> : null}
                   </li>
                 ))}
               </ul>

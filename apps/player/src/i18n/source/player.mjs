@@ -305,6 +305,12 @@ const player = {
     sampleTests: ["تست‌های نمونه", "Sample tests"],
     input: ["ورودی", "Input"],
     expected: ["خروجی درست", "Correct output"],
+    compilerOutput: ["پیام کامپایلر", "Compiler output"],
+    actualOutput: ["خروجی شما · آزمون {n}", "Your output · test {n}"],
+    expectedOutput: ["خروجی درست · آزمون {n}", "Expected output · test {n}"],
+    errorOutput: ["پیام خطا · آزمون {n}", "Error output · test {n}"],
+    sampleInput: ["ورودی نمونهٔ {n}", "Sample input {n}"],
+    sampleOutput: ["خروجی درست نمونهٔ {n}", "Expected sample output {n}"],
     unavailable: [
       "اجرای کد در دسترس نیست. زمان باقی‌مانده و وضعیت ذخیره را بالای صفحه بررسی کنید.",
       "Code runs are unavailable. Check the timer and save status at the top of the page.",

@@ -34,6 +34,8 @@ const messages = {
     graded: ["نمره ثبت شد", "Grade saved"],
     signals: ["موارد ثبت‌شده", "What was recorded"],
     similarity: ["بخش‌های مشابه", "Similar parts"],
+    candidateCode: ["کد متقاضی · بخش {n}", "Candidate code · excerpt {n}"],
+    comparisonCode: ["کد مقایسه · بخش {n}", "Comparison code · excerpt {n}"],
     statements: ["توضیح متقاضی", "Candidate's explanation"],
     noStatement: ["متقاضی هنوز توضیحی نداده است.", "The candidate has not written anything yet."],
     decisions: ["تصمیم‌های قبلی", "Earlier decisions"],

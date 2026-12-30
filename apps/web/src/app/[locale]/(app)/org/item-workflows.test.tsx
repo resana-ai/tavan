@@ -16,9 +16,10 @@ vi.mock("next/headers", () => ({
       ["tavan_org", { value: "org-fixture" }],
     ]),
 }));
+let reviewLocale: "en" | "fa" = "en";
 vi.mock("next-intl/server", () => ({
-  getLocale: async () => "en",
-  getTranslations: async (namespace?: string) => translator(namespace, "en"),
+  getLocale: async () => reviewLocale,
+  getTranslations: async (namespace?: string) => translator(namespace, reviewLocale),
 }));
 vi.mock("@/lib/env", () => ({ env: () => ({ API_INTERNAL_URL: "https://tavan.test" }) }));
 vi.mock("@/i18n/navigation", () => ({ Link: "a", useRouter: () => ({ push }) }));
@@ -37,6 +38,7 @@ function field(name: string, value: string) {
   fireEvent.change(document.querySelector("[name=" + name + "]")!, { target: { value } });
 }
 beforeEach(() => {
+  reviewLocale = "en";
   vi.clearAllMocks();
   transport.mockReset();
   vi.stubGlobal("fetch", transport);
@@ -210,6 +212,34 @@ it.each(["invalid", "۱۰۱", "-1", "1,2"])("rejects %s before serializing a sco
   expect(await gradeEssay(form({ score_test: score }))).toMatchObject({ ok: false, error: { status: 422 } });
   expect(transport).not.toHaveBeenCalled();
 });
+
+it.each(["en", "fa"] as const)(
+  "labels each keyboard-accessible comparison in %s without changing spacing",
+  async (locale) => {
+    reviewLocale = locale;
+    const source = "  " + "sample  ".repeat(60) + "\n  end";
+    reply({ id: "task1", kind: "integrity", subject_id: "attempt1", status: "open" });
+    reply({
+      signals: [],
+      candidate_statements: [],
+      similarity_matches: [{ code: source, other_code: "other" }],
+      decisions: [],
+    });
+    renderUI(await ReviewPanel({ taskId: "task1" }), locale);
+    const expected = locale === "fa" ? ["کد متقاضی", "کد مقایسه"] : ["Candidate code", "Comparison code"];
+    const groups = screen.getAllByRole("group");
+    expect(groups).toHaveLength(2);
+    for (const [i, block] of groups.entries()) {
+      expect(block).toHaveAccessibleName(new RegExp(expected[i]!));
+      expect(block).toHaveAttribute("dir", "ltr");
+      expect(block.tabIndex).toBe(0);
+      block.focus();
+      expect(block).toHaveFocus();
+      expect(block.textContent).toBe(i === 0 ? source : "other");
+    }
+    expect(transport).toHaveBeenCalledTimes(2);
+  },
+);
 
 it("loads evidence and sends a decision only after a reviewer explicitly submits", async () => {
   reply({ id: "task1", kind: "integrity", subject_id: "attempt1", status: "open" });

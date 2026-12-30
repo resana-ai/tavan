@@ -403,6 +403,39 @@ function customInput() {
   fireEvent.change(screen.getByRole("textbox", { name: en.code.stdin }), { target: { value: "custom" } });
 }
 
+it.each(["en", "fa"] as const)(
+  "distinguishes and focuses each %s code output without changing the source",
+  async (locale) => {
+    const msg = locale === "fa" ? fa.code : en.code;
+    const text = "  " + "sample  ".repeat(60) + "\n  end";
+    session.net.mockResolvedValueOnce({
+      status: 200,
+      json: {
+        status: "done",
+        verdict: "WA",
+        compile_output: "build",
+        cases: [{ id: "example", verdict: "WA", stdout: text, expected: "expected", stderr: "failure" }],
+      },
+    });
+    render(page(<CodePanel item={item("code")} section={0} readOnly={false} saved={{ code: "sample" }} />, locale));
+    fireEvent.click(button(msg.run));
+    await screen.findByText("build");
+    fireEvent.click(screen.getByText(msg.sampleTests));
+    const blocks = screen.getAllByRole("group").filter((el) => el.tagName === "PRE");
+    expect(blocks.map((el) => el.textContent)).toEqual(["build", text, "expected", "failure", "first", "second"]);
+    const names = new Set<string>();
+    for (const block of blocks) {
+      expect(block).toHaveAccessibleName(locale === "en" ? /[a-z]/i : /[آ-ی]/);
+      expect(block).toHaveAttribute("dir", "ltr");
+      expect(block.tabIndex).toBe(0);
+      names.add(block.getAttribute("aria-label")!);
+      block.focus();
+      expect(block).toHaveFocus();
+    }
+    expect(names.size).toBe(6);
+  },
+);
+
 it("retains per-language edits, reports paste size only, and honors the same quota for both run controls", async () => {
   session.attempt.run_limit = 1;
   session.net.mockResolvedValueOnce({

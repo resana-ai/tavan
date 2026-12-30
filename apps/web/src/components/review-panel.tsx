@@ -5,6 +5,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { get, getOptional } from "@/lib/call";
 import { formatter } from "@/lib/format";
 import type { ReviewTask } from "@/lib/types";
+import { CodeExcerpt } from "./code-excerpt";
 import { AppealDecisionForm, ClaimButtons, EssayGradeForm, IntegrityDecisionForm } from "./review-forms";
 
 interface Essay {
@@ -119,13 +120,11 @@ async function integrityEvidence({ attemptId, open }: { attemptId: string; open:
             {t("similarity")}
           </SectionTitle>
           {report.similarity_matches.map((m, i) => (
-            <div key={i} className="mb-3 grid gap-2 md:grid-cols-2">
-              <pre dir="ltr" className="overflow-x-auto rounded-md bg-surface-2 p-2 text-xs">
-                {m.code ?? ""}
-              </pre>
-              <pre dir="ltr" className="overflow-x-auto rounded-md bg-surface-2 p-2 text-xs">
-                {m.other_code ?? ""}
-              </pre>
+            <div key={i} className="mb-3 grid min-w-0 grid-cols-1 gap-2 md:grid-cols-2">
+              {m.code ? <CodeExcerpt label={t("candidateCode", { n: f.digits(i + 1) })} code={m.code} /> : null}
+              {m.other_code ? (
+                <CodeExcerpt label={t("comparisonCode", { n: f.digits(i + 1) })} code={m.other_code} />
+              ) : null}
             </div>
           ))}
         </section>

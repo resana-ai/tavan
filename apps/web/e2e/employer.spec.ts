@@ -36,8 +36,12 @@ test.describe("employer", () => {
     await expect(page.getByText(/دسترسی ندارید|do not have access/)).toBeVisible();
   });
 
-  test("the employer pages are accessible", async ({ page }) => {
-    await signIn(page, "usr_admin");
+  test("the employer pages are accessible", async ({ page }, info) => {
+    // Seven complete navigations and axe scans share one Playwright timeout.
+    test.setTimeout(60_000);
+    const locale = info.project.name.endsWith("-en") ? "en" : "fa";
+    const prefix = locale === "en" ? "/en" : "";
+    await signIn(page, "usr_admin", prefix + "/org/assessments");
     for (const path of [
       "/org/assessments",
       "/org/items",
@@ -47,9 +51,22 @@ test.describe("employer", () => {
       "/org/settings/webhooks",
       "/org/settings/billing",
     ]) {
-      await page.goto(path);
+      await page.goto(prefix + path);
+      await expect(page.locator("html")).toHaveAttribute("lang", locale);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await expectAccessible(page);
+      if (path.endsWith("/api-keys")) {
+        // This panel streams in after the page title. Verify the actual command
+        // and its rendered width before measuring the whole page.
+        const region = page.getByRole("region", {
+          name: /Find an exam by your own reference|پیدا کردن آزمون با شماره/,
+        });
+        await expect(region).toBeVisible();
+        await expect(region.locator("code")).toContainText("/v1/attempts/by-ref?external_ref=");
+        await expect(region).toHaveAttribute("dir", "ltr");
+        expect(await region.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      }
+      await test.step("Check accessibility on " + path, async () => expectAccessible(page));
     }
   });
 });

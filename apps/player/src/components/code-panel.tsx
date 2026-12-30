@@ -13,6 +13,7 @@ import type { RunResult, SavedAnswer, Item } from "@/lib/types";
 import { useAttempt } from "./attempt-provider";
 import { CodeEditor } from "./code-editor";
 import { digits } from "./exam-chrome";
+import { RunOutput } from "./run-output";
 
 /** One coding question: a language switcher that keeps each language's code apart, sample runs and a custom-input run. */
 export function CodePanel({
@@ -122,7 +123,7 @@ export function CodePanel({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3">
         <Field label={t("language")}>
           <NativeSelect
@@ -209,14 +210,10 @@ export function CodePanel({
               </Badge>
             </p>
           ) : null}
-          {result.compile_output ? (
-            <pre dir="ltr" className="overflow-x-auto rounded bg-danger-soft p-2 text-xs">
-              {result.compile_output}
-            </pre>
-          ) : null}
+          {result.compile_output ? <RunOutput label={t("compilerOutput")} value={result.compile_output} error /> : null}
           {result.error ? <p className="text-danger-fg">{result.error}</p> : null}
           <ul className="flex flex-col gap-2">
-            {(result.cases ?? []).map((c) => (
+            {(result.cases ?? []).map((c, i) => (
               <li key={c.id} className="flex flex-col gap-1 rounded border border-line p-2">
                 <span className="flex flex-wrap items-center gap-2">
                   <Badge tone={c.verdict === "AC" ? "success" : "danger"}>
@@ -228,21 +225,15 @@ export function CodePanel({
                   </span>
                 </span>
                 {c.verdict !== "AC" && c.stdout !== undefined ? (
-                  <span className="grid gap-2 md:grid-cols-2">
-                    <pre dir="ltr" className="overflow-x-auto rounded bg-surface-2 p-2 text-xs">
-                      {c.stdout}
-                    </pre>
+                  <div className="grid min-w-0 grid-cols-1 gap-2 md:grid-cols-2">
+                    <RunOutput label={t("actualOutput", { n: digits(i + 1, locale) })} value={c.stdout} />
                     {c.expected !== undefined ? (
-                      <pre dir="ltr" className="overflow-x-auto rounded bg-surface-2 p-2 text-xs">
-                        {c.expected}
-                      </pre>
+                      <RunOutput label={t("expectedOutput", { n: digits(i + 1, locale) })} value={c.expected} />
                     ) : null}
-                  </span>
+                  </div>
                 ) : null}
                 {c.stderr ? (
-                  <pre dir="ltr" className="overflow-x-auto rounded bg-danger-soft p-2 text-xs">
-                    {c.stderr}
-                  </pre>
+                  <RunOutput label={t("errorOutput", { n: digits(i + 1, locale) })} value={c.stderr} error />
                 ) : null}
               </li>
             ))}
@@ -253,20 +244,10 @@ export function CodePanel({
         <details>
           <summary className="cursor-pointer text-sm font-medium">{t("sampleTests")}</summary>
           <ul className="mt-2 flex flex-col gap-2">
-            {spec.sample_tests.map((s) => (
-              <li key={s.id} className="grid gap-2 text-xs md:grid-cols-2">
-                <div className="min-w-0">
-                  <p className="font-semibold">{t("input")}</p>
-                  <pre dir="ltr" className="overflow-x-auto rounded bg-surface-2 p-2">
-                    {s.input}
-                  </pre>
-                </div>
-                <div className="min-w-0">
-                  <p className="font-semibold">{t("expected")}</p>
-                  <pre dir="ltr" className="overflow-x-auto rounded bg-surface-2 p-2">
-                    {s.expected}
-                  </pre>
-                </div>
+            {spec.sample_tests.map((s, i) => (
+              <li key={s.id} className="grid min-w-0 grid-cols-1 gap-2 text-xs md:grid-cols-2">
+                <RunOutput label={t("sampleInput", { n: digits(i + 1, locale) })} value={s.input} />
+                <RunOutput label={t("sampleOutput", { n: digits(i + 1, locale) })} value={s.expected} />
               </li>
             ))}
           </ul>

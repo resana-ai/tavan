@@ -14,6 +14,8 @@ export async function expectAccessible(page: Page) {
   // partly transparent card can report inconsistent foreground contrast.
   await page.evaluate(async () => {
     await document.fonts.ready;
+    // Allow a streamed panel to join the layout before querying animations.
+    await new Promise<void>((settled) => requestAnimationFrame(() => requestAnimationFrame(() => settled())));
     const entrances = document
       .getAnimations()
       .filter(

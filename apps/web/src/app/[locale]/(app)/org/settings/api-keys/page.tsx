@@ -21,9 +21,9 @@ async function Keys() {
       <Card>
         <CardContent className="flex flex-col gap-3 pt-5">
           <p className="font-medium">{t("plan", { state: on ? t("on") : t("off") })}</p>
-          <p className="text-sm text-muted">{t("description")}</p>
+          <p className="text-sm text-fg">{t("description")}</p>
           <p className="text-sm font-semibold">{t("scopes")}</p>
-          <ul className="list-inside list-disc text-sm" dir="ltr">
+          <ul className="list-inside list-disc text-sm [overflow-wrap:anywhere]" dir="ltr">
             {SCOPES.map((s) => (
               <li key={s}>
                 <code>{s}</code>
@@ -37,11 +37,17 @@ async function Keys() {
           <CardTitle>{t("howTitle")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="mb-2 text-sm text-muted">{t("byRef")}</p>
+          <p id="api-by-reference" className="mb-2 text-sm text-fg">
+            {t("byRef")}
+          </p>
           <pre
+            role="region"
+            aria-labelledby="api-by-reference"
             dir="ltr"
-            className="overflow-x-auto rounded-md bg-surface-2 p-3 text-xs"
-          >{`curl -H "Authorization: Bearer $TAVAN_API_KEY" \\\n  -H "X-Resana-Org: $ORG_ID" \\\n  "${api}/v1/attempts/by-ref?external_ref=kadr:app_01J9X2Y3Z4"`}</pre>
+            className="rounded-md bg-surface-2 p-3 text-xs leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]"
+          >
+            <code>{`curl -H "Authorization: Bearer $TAVAN_API_KEY" \\\n  -H "X-Resana-Org: $ORG_ID" \\\n  "${api}/v1/attempts/by-ref?external_ref=kadr:app_01J9X2Y3Z4"`}</code>
+          </pre>
         </CardContent>
       </Card>
     </div>

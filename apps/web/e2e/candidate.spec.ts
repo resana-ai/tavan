@@ -3,7 +3,9 @@ import { expectAccessible, signIn } from "./support";
 
 test.describe("candidate", () => {
   test("signs in, starts a free practice from a test page and lands in the player", async ({ page }) => {
-    await signIn(page, "usr_ali", "/tests/python-basic");
+    // The three web and three player profiles share the five-practices-per-person quota.
+    // Keep this real practice start independent of the player's own candidate fixtures.
+    await signIn(page, "usr_viewer", "/tests/python-basic");
     await page.getByRole("button", { name: /شروع تمرین رایگان|Start free practice/ }).click();
     await page.waitForURL(/\/a\/att_.*\/check/, { timeout: 30_000 });
   });
