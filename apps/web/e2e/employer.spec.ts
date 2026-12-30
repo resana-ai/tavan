@@ -6,21 +6,29 @@ test.describe("employer", () => {
     page,
   }) => {
     await signIn(page, "usr_recruiter", "/org/assessments/new");
-    await page.getByLabel(/عنوان آزمون|Assessment title/).fill(`حسابدار ${Date.now()}`);
-    await page.getByLabel(/قالب نقش|Role template/).selectOption({ index: 1 });
+    const title = `حسابدار ${Date.now()}`;
+    await page.getByLabel(/عنوان آزمون|Assessment title/).fill(title);
+    await page.getByLabel(/قالب شغل|Role template/).selectOption("rt_accountant");
     await page.getByLabel(/همین حالا منتشر|Publish now/).click();
     await page.getByRole("button", { name: /ساخت آزمون|Create assessment/ }).click();
     await page.waitForURL(/\/org\/assessments\/asm_/);
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
     await expectAccessible(page);
 
     await page
       .getByRole("link", { name: /دعوت|Invite/ })
-      .first()
+      .and(page.locator('a[href$="/invite"]'))
       .click();
-    await page.getByLabel(/کاندیدها|Candidates/).fill("سارا احمدی, sara@example.com, kadr:app_e2e");
-    await page.getByRole("button", { name: /ارسال دعوت‌ها|Send invitations/ }).click();
-    await expect(page.getByText(/دعوت ارسال شد|invitations sent/)).toBeVisible();
-    await expect(page.locator("code").first()).toContainText("/t/");
+    const entry = page.getByLabel(/متقاضی‌ها \(|Applicants \(/);
+    const form = page.locator("form").filter({ has: entry });
+    await expect(form.locator('select[name="channel"]')).toHaveValue("link");
+    await entry.fill("سارا احمدی, sara@example.test, kadr:app_e2e");
+    await form.getByRole("button", { name: /ارسال دعوت‌ها|Send invitations/ }).click();
+    const summary = page.getByRole("status").filter({ hasText: /دعوت فرستاده شد|invitations sent/ });
+    await expect(summary).toBeVisible();
+    await expect(summary.locator("code")).toHaveCount(1);
+    const link = await summary.locator("code").innerText();
+    expect(new URL(link, page.url()).pathname.startsWith("/t/")).toBe(true);
   });
 
   test("a viewer cannot open the employer pages and a recruiter sees the results page", async ({ page }) => {

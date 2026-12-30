@@ -18,12 +18,17 @@ test.describe("public pages", () => {
     await expectAccessible(page);
 
     await page.goto("/tests");
-    await expect(page.getByRole("link", { name: /Python/ }).first()).toBeVisible();
+    const search = page.locator('main input[type="search"][name="q"]');
+    await expect(search).toBeVisible();
     await expectAccessible(page);
-
-    await page.goto("/tests/python-basic");
+    // The initial catalogue is paginated and tied rows need not arrive in the same order.
+    await search.fill("Python");
+    await search.press("Enter");
+    await page.waitForURL((url) => url.searchParams.get("q") === "Python");
+    const python = page.getByRole("link", { name: /Python/ }).and(page.locator('a[href$="/tests/python-basic"]'));
+    await python.click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Python");
-    await expect(page.getByText("نمونه‌سؤال").or(page.getByText("Sample questions"))).toBeVisible();
+    await expect(page.getByText(/یک سؤال نمونه|Sample questions/)).toBeVisible();
     await expectAccessible(page);
   });
 
@@ -35,7 +40,7 @@ test.describe("public pages", () => {
   test("an unknown badge says so plainly and a bad id is not a server error", async ({ page }) => {
     const response = await page.goto("/b/bdg_doesnotexist");
     expect(response?.status()).toBeLessThan(500);
-    await expect(page.getByRole("alert").or(page.getByText(/نامعتبر|not valid/i))).toBeVisible();
+    await expect(page.getByRole("main").getByRole("alert")).toContainText(/معتبر نیست|not valid/i);
   });
 
   test("Persian is RTL with Persian digits, English is LTR, both honour dark mode", async ({ page }) => {

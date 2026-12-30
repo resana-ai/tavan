@@ -10,6 +10,20 @@ export async function signIn(page: Page, persona: string, returnTo = "/dashboard
 
 /** WCAG 2.2 AA through axe: no violation of the tags below on the current page. */
 export async function expectAccessible(page: Page) {
+  // Read the rendered text once the page entrance has settled. Sampling a
+  // partly transparent card can report inconsistent foreground contrast.
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    const entrances = document
+      .getAnimations()
+      .filter(
+        (animation) =>
+          animation instanceof CSSAnimation &&
+          animation.animationName === "rise-in" &&
+          animation.playState === "running",
+      );
+    await Promise.allSettled(entrances.map((animation) => animation.finished));
+  });
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
