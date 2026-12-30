@@ -16,6 +16,12 @@ flowchart LR
   R --> V["Verify before rollout"]
 ```
 
+## Size checks for assessment images
+
+CI measures two compressed images from the same Dockerfile. The Python worker must fit in 120 MiB before the language tools are added. The published sandbox includes the worker, Node 24 for JavaScript and TypeScript, the JDK, Go, PHP and the C++ compiler. The entire image must fit in 512 MiB. Only this full image is published for running assessments.
+
+The build starts the final image as UID 10001 with networking disabled, checks the installed runtimes and executes a typed TypeScript expression. A successful runtime check is independent of the production isolation requirements in [the sandbox deployment notes](adr/0004-sandbox-hardening.md).
+
 ## What starts a release
 
 A pull request or a review branch runs a preview. Its local Helm package carries synthetic digests and `preview: true`. It proves that the chart renders and the image references fit together. Discard that package after the check.
