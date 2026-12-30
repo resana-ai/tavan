@@ -73,6 +73,14 @@ Question-library sales require independent expert review of question versions an
 
 ![Check the 55-minute assessment and its two parts, Excel and English grammar.](docs/images/detail.png)
 
+### Fit the assessment to the role
+
+Compare the skills covered by each part with the role description. Use the time estimate to shorten the assessment before publishing a version and choosing an invitation window.
+
+**[Compare an assessment with the target role and a 60-minute time budget.](docs/guide/en/features.md)**
+
+![Compare an assessment with the target role and a 60-minute time budget.](docs/images/page.png)
+
 ## AI agents and human review
 
 <p>
@@ -113,6 +121,10 @@ sequenceDiagram
 
 > [!CAUTION]
 > A suggested pass mark can screen out a qualified applicant. Have a subject expert review the questions and scoring rules before using them for selection.
+
+**[Prepare a link-only invitation with a seven-day window.](docs/guide/en/features.md)**
+
+![Prepare a link-only invitation with a seven-day window.](docs/images/context.png)
 
 ## System design
 
@@ -262,6 +274,8 @@ The sample chart renders **62 Kubernetes objects** without test hooks. Open the 
 <a href="docs/releases.md"><img src="docs/guide/badges/ghcr.svg" alt="GHCR" height="28"></a>
 <a href=".github/workflows/release.yml"><img src="docs/guide/badges/signatures.svg" alt="Signatures" height="28"></a>
 </p>
+
+[Download the release package](https://github.com/resana-ai/tavan/releases) · [Browse GitHub Packages](https://github.com/orgs/resana-ai/packages)
 
 Before rolling out Tavan, match the signed container images to the Helm chart and Git commit. The [release guide](docs/releases.md) lists the image paths, checksums and verification commands.
 
