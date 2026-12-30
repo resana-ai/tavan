@@ -15,8 +15,17 @@ x-python: &python
     TAVAN_DEV_TOOLS: "true"
   depends_on:
     migrate: { condition: service_completed_successfully }
+    migrate-grader: { condition: service_completed_successfully }
     valkey: { condition: service_healthy }
     redpanda: { condition: service_healthy }
+
+x-grader: &grader
+  build:
+    context: .
+    dockerfile: deploy/docker/python.Dockerfile
+    args: { APP: grader, MIRROR: "${MIRROR:-docker.io}" }
+  image: tavan/grader:dev
+  env_file: [.env.dev]
 
 services:
   migrate:
@@ -29,6 +38,13 @@ services:
     command: ["tavan_api.migrate", "upgrade", "head"]
     depends_on:
       postgres: { condition: service_healthy }
+
+  migrate-grader:
+    <<: *grader
+    command: ["tavan_grader.migrate", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
 
   api:
     <<: *python
@@ -56,13 +72,8 @@ services:
     command: ["tavan_api.jobs.scheduler"]
 
   grader: # scoring, IRT calibration, the integrity module
-    build:
-      context: .
-      dockerfile: deploy/docker/python.Dockerfile
-      args: { APP: grader, MIRROR: "${MIRROR:-docker.io}" }
-    image: tavan/grader:dev
+    <<: *grader
     command: ["tavan_grader"]
-    env_file: [.env.dev]
     depends_on:
       api: { condition: service_healthy }
 

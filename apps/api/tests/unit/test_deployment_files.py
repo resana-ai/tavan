@@ -52,3 +52,18 @@ def test_images_are_pinned_and_do_not_run_as_root() -> None:
         assert images
         assert all("@sha256:" in line for line in images)
         assert re.findall(r"^USER (\d+)", recipe, re.MULTILINE)[-1] == "10001"
+
+
+def test_demo_prepares_grader_tables_before_the_first_assessment() -> None:
+    services = yaml.safe_load((ROOT / "compose.yaml").read_text())["services"]
+    grading = services["migrate-grader"]
+    assert grading["image"] == services["grader"]["image"]
+    assert grading["build"] == services["grader"]["build"]
+    assert grading["env_file"] == services["grader"]["env_file"]
+    assert grading["command"] == ["tavan_grader.migrate", "upgrade", "head"]
+    completed = {"condition": "service_completed_successfully"}
+    assert grading["depends_on"] == {"migrate": completed}
+    for component in ("api", "relay", "consumer", "scheduler"):
+        assert services[component]["depends_on"]["migrate-grader"] == completed
+    assert SERVICES["tavan-grader-migrate"]["command"] == grading["command"]
+    assert SERVICES["tavan-api"]["depends_on"]["tavan-grader-migrate"] == completed

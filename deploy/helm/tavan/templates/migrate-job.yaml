@@ -1,1 +1,18 @@
-{{ include "resana-service.migrations" . }}
+{{- if .Values.migrations.enabled -}}
+{{- /* The assessment API reads the grading schema even before a test has attempts.
+       Keep one release hook so a failed API migration also blocks the grader. */ -}}
+{{- $job := include "resana-service.migrations" . | fromYaml -}}
+{{- $pod := $job.spec.template.spec -}}
+{{- $first := first $pod.containers -}}
+{{- $args := list "tavan_grader.migrate" "upgrade" "head" -}}
+{{- $next := include "resana-service.jobPod" (dict "root" . "component" "grader" "label" "migrate-grader" "args" $args) | fromYaml -}}
+{{- $second := first $next.spec.containers -}}
+{{- with .Values.migrations.databaseSecret -}}
+{{- $conn := dict "secretKeyRef" (dict "name" . "key" "TAVAN_MIGRATION_DATABASE_URL") -}}
+{{- $_ := set $first "env" (append $first.env (dict "name" "TAVAN_DATABASE_URL" "valueFrom" $conn)) -}}
+{{- $_ := set $second "env" (append $second.env (dict "name" "TAVAN_GRADER_DATABASE_URL" "valueFrom" $conn)) -}}
+{{- end -}}
+{{- $_ := set $pod "initContainers" (list $first) -}}
+{{- $_ := set $pod "containers" (list $second) -}}
+{{ toYaml $job }}
+{{- end }}

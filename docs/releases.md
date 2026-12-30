@@ -16,6 +16,14 @@ flowchart LR
   R --> V["Verify before rollout"]
 ```
 
+## Prepare assessments and scoring together
+
+The assessment overview reads scoring data even for a new draft. Both schemas must be in the same PostgreSQL database. In Compose, wait for the `migrate` and `migrate-grader` services to finish before opening the first assessment. In Helm, the migration Job runs the API upgrade in an init container, then the grader upgrade in its main container. Each step uses the image pinned for that service.
+
+Give the grader its runtime connection through `TAVAN_GRADER_DATABASE_URL`. For a separate migration role, create a namespace Secret with the key `TAVAN_MIGRATION_DATABASE_URL` and pass its name as `migrations.databaseSecret`. The Job uses this connection for both upgrades. Without the override, each step uses the corresponding service connection.
+
+If either step fails, inspect the `migrate` and `migrate-grader` logs before retrying. Check that a published assessment with no attempts displays a zero count, then create a link-only invitation for a test participant. Keep automated invitations disabled while validating a new installation.
+
 ## Size checks for assessment images
 
 CI measures two compressed images from the same Dockerfile. The Python worker must fit in 120 MiB before the language tools are added. The published sandbox includes the worker, Node 24 for JavaScript and TypeScript, the JDK, Go, PHP and the C++ compiler. The entire image must fit in 512 MiB. Only this full image is published for running assessments.

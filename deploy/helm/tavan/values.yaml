@@ -170,6 +170,8 @@ cronJobs:
 
 migrations:
   enabled: true
+  # Optional Secret holding TAVAN_MIGRATION_DATABASE_URL for both migration steps only.
+  databaseSecret: ""
   component: api
   args: ["tavan_api.migrate", "upgrade", "head"]
 
@@ -211,7 +213,7 @@ config:
 
 # Vault KV path read by External Secrets: TAVAN_SECRET_KEY, TAVAN_ANSWER_KEY_SECRET (the answer key and hidden tests
 # are encrypted with a separate key), TAVAN_BADGE_SIGNING_KEY (the issuer's did:web key), TAVAN_PLATFORM_CLIENT_SECRET,
-# TAVAN_INTERNAL_TOKEN, TAVAN_GRADER_INTERNAL_TOKEN, SESSION_SECRET, pg_username, pg_password.
+# TAVAN_INTERNAL_TOKEN, TAVAN_GRADER_INTERNAL_TOKEN, TAVAN_GRADER_DATABASE_URL, SESSION_SECRET, pg_username, pg_password.
 secrets:
   store: vault
   storeKind: ClusterSecretStore
