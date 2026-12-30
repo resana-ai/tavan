@@ -21,8 +21,11 @@ LABEL org.opencontainers.image.source="https://github.com/resana-ai/tavan" \
       org.opencontainers.image.vendor="Resana AI" \
       org.opencontainers.image.licenses="LicenseRef-Proprietary"
 # language runtimes of the exam: Node.js (JavaScript, TypeScript), a JDK, Go, PHP and a C++ compiler
-RUN apt-get update \
- && apt-get install -y --no-install-recommends nodejs default-jdk-headless golang-go php-cli g++ util-linux \
+RUN python -m pip uninstall --yes --quiet pip \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends \
+    nodejs=20.19.* default-jdk-headless=2:1.21-* golang-go=2:1.24~* \
+    php-cli=2:8.4+* g++=4:14.* util-linux=2.41.* \
  && rm -rf /var/lib/apt/lists/* \
  && install -d -m 0700 -o 10001 -g 10001 /tmp/tavan-sandbox /var/cache/tavan-sandbox/go-build
 COPY --from=build /opt/venv /opt/venv
