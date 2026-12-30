@@ -11,6 +11,7 @@ members = ["apps/api", "apps/grader", "apps/sandbox", "packages/py-common"]
 
 [dependency-groups]
 dev = [
+  "cryptography>=46",
   "ruff>=0.17",
   "mypy>=2.4",
   "types-PyYAML>=6",
