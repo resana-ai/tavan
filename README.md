@@ -1,14 +1,24 @@
-<p align="center"><img src="apps/web/public/reference/mark.svg" alt="Tavan" width="80" height="80"></p>
+<p align="center"><img src="apps/web/public/reference/mark.svg" alt="Tavan" width="64" height="64"></p>
 
 <h1 align="center">Tavan</h1>
 
-<p align="center"><strong>Assess the work a role actually asks someone to do.</strong></p>
+<p align="center"><strong>See how someone approaches the work</strong></p>
+
+Tavan helps you design assessments around a real task. Start with the job brief, use AI to draft questions and preview the exercise as a candidate. Review the scoring criteria with a subject expert before publishing.
 
 <p align="center">
-<a href="docs/guide/en/features.md"><img src="docs/guide/badges/features.svg" alt="11 feature guides" height="28"></a>
-<a href="docs/guide/en/interfaces.md"><img src="docs/guide/badges/interfaces.svg" alt="137 API operations" height="28"></a>
-<a href="docs/guide/en/agents.md"><img src="docs/guide/badges/agents.svg" alt="2 guided workflows" height="28"></a>
-<a href="docs/guide/en/deployment.md"><img src="docs/guide/badges/kubernetes.svg" alt="7 Kubernetes workloads" height="28"></a>
+<a href="docs/guide/en/features.md"><img src="docs/guide/badges/features.svg" alt="11 Guides" height="28"></a>
+<a href="docs/guide/en/interfaces.md#http-operations"><img src="docs/guide/badges/interfaces.svg" alt="137 API" height="28"></a>
+<a href="docs/guide/en/agents.md#registered-workflows"><img src="docs/guide/badges/agents.svg" alt="2 Workflows" height="28"></a>
+<a href="docs/guide/en/interfaces.md#mcp-tools"><img src="docs/guide/badges/tools.svg" alt="81 MCP tools" height="28"></a>
+<a href="docs/guide/en/deployment.md#deploy-kubernetes"><img src="docs/guide/badges/kubernetes.svg" alt="7 Workloads" height="28"></a>
+</p>
+
+<p align="center">
+<a href="DEVELOPMENT.md"><img src="docs/guide/badges/python.svg" alt="Python" height="28"></a>
+<a href="docs/guide/en/interfaces.md"><img src="docs/guide/badges/fastapi.svg" alt="FastAPI" height="28"></a>
+<a href="docs/architecture/system.json"><img src="docs/guide/badges/postgres.svg" alt="PostgreSQL" height="28"></a>
+<a href="docs/guide/en/index.md"><img src="docs/guide/badges/web.svg" alt="Next.js" height="28"></a>
 </p>
 
 <p align="center">
@@ -24,15 +34,23 @@
 </a>
 </p>
 
-Skill tests, a secure coding exam and verifiable badges: fair, without invasive proctoring.
+**1** [Turn a job brief into a draft](docs/guide/en/features.md#topic-job-brief) · **2** [Preview and publish](docs/guide/en/features.md#topic-publish-assessment) · **3** [Review a written answer](docs/guide/en/features.md#topic-review-queue)
 
-[View a static illustration](docs/images/journey.png) · [Open the animated workflow](docs/images/journey.gif)
+### Inside Tavan
+
+Assess the work a role actually asks someone to do. Skill tests, a secure coding exam and verifiable badges: fair, without invasive proctoring.
+
+[![Tavan home in dark mode](docs/images/resana-dark.png)](docs/guide/en/index.md)
 
 ## Start with a real task
 
 ### Try a skills assessment as a candidate
 
 Build a short assessment from a job brief. Inspect every question, time allowance and scoring rule in the candidate view. Follow an attempt into the human review queue before comparing results.
+
+![Tavan workspace in English](docs/images/workspace.png)
+
+### Follow the workflow
 
 <p align="center"><img src="docs/guide/figures/guide-job-brief.svg" alt="Turn a job brief into a draft" width="624"></p>
 
@@ -42,14 +60,25 @@ Build a short assessment from a job brief. Inspect every question, time allowanc
 | 2 | [Preview and publish](docs/guide/en/features.md#topic-publish-assessment) | Preview the candidate view and check the question versions before publishing. |
 | 3 | [Review a written answer](docs/guide/en/features.md#topic-review-queue) | Compare any proposed score with the rubric and record your own decision. |
 
-![Tavan workspace in English](docs/images/workspace.png)
+**[Start an assessment from the job description for an operations analyst.](docs/guide/en/features.md)**
+
+![Start an assessment from the job description for an operations analyst.](docs/images/workflow.png)
 
 > [!TIP]
 > **The score uses the rubric attached to the attempt.** Review the exact item revision and its initial pass mark with a subject expert. After changing an item, confirm which attempts still use the earlier version. Record the reason for a threshold change.
 
 Question-library sales require independent expert review of question versions and their pass marks. A completed technical review records the workflow. The subject expert supplies the content decision.
 
+**[Check the 55-minute assessment and its two parts, Excel and English grammar.](docs/guide/en/features.md)**
+
+![Check the 55-minute assessment and its two parts, Excel and English grammar.](docs/images/detail.png)
+
 ## AI agents and human review
+
+<p>
+<a href="docs/guide/en/agents.md"><img src="docs/guide/badges/copilot.svg" alt="AI assistant" height="28"></a>
+<a href="docs/guide/en/agents.md#access-and-effects"><img src="docs/guide/badges/permissions.svg" alt="Permissions" height="28"></a>
+</p>
 
 Open Copilot in the relevant account. Try this request against a record you can inspect.
 
@@ -119,6 +148,10 @@ Use the [interface inventory](docs/guide/en/interfaces.md) to identify the opera
 
 ## Install with Docker
 
+<p>
+<a href="docs/guide/en/deployment.md#deploy-docker"><img src="docs/guide/badges/docker.svg" alt="Docker Compose" height="28"></a>
+</p>
+
 Run these commands in a checkout of this repository with Docker, Compose v2 and Make available. Install uv as well as Make. The development target generates .env.dev once and starts an isolated identity service. Open the editor and the assessment player in separate profiles. Reserve test items for trial attempts.
 
 ```bash
@@ -137,6 +170,10 @@ docker compose logs --tail=60 web api player grader
 [Deployment guide](docs/guide/en/deployment.md) · [First workflow](docs/guide/en/features.md) · [Developer setup](DEVELOPMENT.md)
 
 ## Kubernetes and Helm
+
+<p>
+<a href="docs/guide/en/deployment.md#deploy-kubernetes"><img src="docs/guide/badges/helm.svg" alt="Helm" height="28"></a>
+</p>
 
 <p align="center"><img src="docs/guide/figures/kubernetes.svg" alt="Tavan Helm chart and 7 workloads" width="624"></p>
 
@@ -175,6 +212,10 @@ Monitor grading lag separately from the player. Check one saved attempt through 
 
 ## Ansible release checks
 
+<p>
+<a href="docs/guide/en/deployment.md#deploy-ansible"><img src="docs/guide/badges/ansible.svg" alt="Ansible" height="28"></a>
+</p>
+
 Use [the release playbook](deploy/ansible/release.yml) from the product checkout. The initial check leaves the cluster unchanged. Prepare an absolute, private values file for your target environment.
 
 ```bash
@@ -189,6 +230,13 @@ ansible-playbook -i localhost, deploy/ansible/release.yml --check
 [Review values, rollout and recovery](docs/guide/en/deployment.md) before enabling an install. Choose a single owner for a release. Check the existing state before switching tools.
 
 ## OpenTofu, Terraform and GitOps
+
+<p>
+<a href="docs/guide/en/deployment.md#deploy-infrastructure"><img src="docs/guide/badges/tofu.svg" alt="OpenTofu" height="28"></a>
+<a href="deploy/cloud/preview/main.tf"><img src="docs/guide/badges/terraform.svg" alt="Terraform" height="28"></a>
+<a href="docs/guide/en/deployment.md#deploy-vagrant"><img src="docs/guide/badges/vagrant.svg" alt="Vagrant" height="28"></a>
+<a href="docs/guide/en/deployment.md#deploy-flux"><img src="docs/guide/badges/flux.svg" alt="Flux GitOps" height="28"></a>
+</p>
 
 <p align="center"><img src="docs/guide/figures/infrastructure.svg" alt="OpenTofu, Helm and Terraform" width="624"></p>
 
@@ -210,13 +258,16 @@ The sample chart renders **62 Kubernetes objects** without test hooks. Open the 
 
 ### Verify a release from GitHub and GHCR
 
+<p>
+<a href="docs/releases.md"><img src="docs/guide/badges/ghcr.svg" alt="GHCR" height="28"></a>
+<a href=".github/workflows/release.yml"><img src="docs/guide/badges/signatures.svg" alt="Signatures" height="28"></a>
+</p>
+
 Before rolling out Tavan, match the signed container images to the Helm chart and Git commit. The [release guide](docs/releases.md) lists the image paths, checksums and verification commands.
 
 [Follow the release, VM and GitOps instructions](docs/guide/en/deployment.md) · [Explore the interactive guide](docs/explore.html#infrastructure)
 
 ## Explore the guides
-
-[![Tavan home in dark mode](docs/images/resana-dark.png)](docs/guide/en/index.md)
 
 [![Tavan interactive manual in dark mode](docs/images/manual-dark.png)](docs/explore.html)
 
