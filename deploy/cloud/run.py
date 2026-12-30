@@ -227,9 +227,7 @@ def flux(args: argparse.Namespace) -> None:
                 "disableTakeOwnership": True,
                 "remediation": {"retries": 1, "strategy": "rollback"},
             },
-            "valuesFrom": [
-                {"kind": "Secret", "name": args.values_ref, "valuesKey": "values.yaml"}
-            ],
+            "valuesFrom": [{"kind": "Secret", "name": args.values_ref, "valuesKey": "values.yaml"}],
         },
     }
     content = json.dumps(manifest, indent=2)
