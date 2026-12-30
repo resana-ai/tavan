@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 # tavan-sandbox: runs candidates' code. The image carries the language runtimes (pinned, scanned, mirrored in the
 # internal registry); isolation is the pod's job: RuntimeClass gVisor, deny-all NetworkPolicy, read-only root
-# filesystem (ADR 0002 and docs/adr/0004-sandbox-hardening.md). It runs as root only to create throwaway
-# namespaces per run (isolation=namespaces) and drops to an unprivileged uid before any candidate code starts.
+# filesystem (ADR 0002 and docs/adr/0004-sandbox-hardening.md). The image runs as UID 10001. Only the development
+# Compose namespace supervisor starts as root and drops privileges before running a submission.
 ARG MIRROR=docker.io
 
 FROM ghcr.io/astral-sh/uv:0.13.5@sha256:32a7bb39b496babbd997b0a39a4d66c126bdaf5661b302bf6f06abda8deca6ff AS uv
@@ -24,9 +24,10 @@ LABEL org.opencontainers.image.source="https://github.com/resana-ai/tavan" \
 RUN apt-get update \
  && apt-get install -y --no-install-recommends nodejs default-jdk-headless golang-go php-cli g++ util-linux \
  && rm -rf /var/lib/apt/lists/* \
- && mkdir -p /tmp/tavan-sandbox /var/cache/tavan-sandbox/go-build
+ && install -d -m 0700 -o 10001 -g 10001 /tmp/tavan-sandbox /var/cache/tavan-sandbox/go-build
 COPY --from=build /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:${PATH}" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+USER 10001:10001
 EXPOSE 8702
 ENTRYPOINT ["python", "-m"]
 CMD ["tavan_sandbox"]

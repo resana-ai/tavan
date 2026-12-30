@@ -72,6 +72,9 @@ services:
       dockerfile: deploy/docker/sandbox.Dockerfile
       args: { MIRROR: "${MIRROR:-docker.io}" }
     image: tavan/sandbox:dev
+    # Only the existing local namespace supervisor needs this identity.
+    # It assigns an unprivileged UID to each submission before execution.
+    user: "0:0"
     command: ["tavan_sandbox"]
     env_file: [.env.dev]
     cap_add: [SYS_ADMIN] # unshare(2) for the per-run namespaces; the dev stand-in for the gVisor pod
