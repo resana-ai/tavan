@@ -111,7 +111,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ""
     ports: ["${WEB_PORT:-3700}:3700"]
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:3700/api/healthz"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3700/api/healthz"]
       interval: 5s
       retries: 30
     depends_on:
@@ -136,7 +136,7 @@ services:
       PORT: "3710"
     ports: ["${PLAYER_PORT:-3710}:3710"]
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:3710/api/healthz"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3710/api/healthz"]
       interval: 5s
       retries: 30
     depends_on:
