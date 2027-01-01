@@ -30,6 +30,22 @@ export async function generateMetadata({ params }: Props) {
   return { title: t("dashboard") };
 }
 
+async function badgeCounts() {
+  const active = new Set<string>();
+  let soon = 0;
+  let cursor: string | null | undefined;
+  do {
+    const page: Page<BadgeRow> = await get("/v1/me/badges", { limit: 100, cursor });
+    for (const badge of page.items) {
+      if (badge.status !== "active" || active.has(badge.id)) continue;
+      active.add(badge.id);
+      if (endsWithin(badge.expires_at, 60)) soon++;
+    }
+    cursor = page.next_cursor;
+  } while (cursor);
+  return { active: active.size, soon };
+}
+
 async function Dashboard() {
   // Resolve Core credentials and per-request IDs within the authenticated request.
   await io();
@@ -41,12 +57,10 @@ async function Dashboard() {
   const [ent, attempts, badges, review, assessments] = await Promise.all([
     get<Entitlements>("/v1/me/entitlements"),
     get<AttemptRow[]>("/v1/me/attempts"),
-    get<Page<BadgeRow>>("/v1/me/badges"),
+    badgeCounts(),
     me?.can.reviewer ? getOptional<Page<ReviewTask>>("/v1/review-tasks", { status: "open", limit: 100 }) : null,
-    me?.can.recruiter ? getOptional<Page<{ id: string }>>("/v1/assessments", { status: "active", limit: 100 }) : null,
+    me?.can.recruiter ? getOptional<{ total: number }>("/v1/assessments", { status: "active", limit: 1 }) : null,
   ]);
-  const active = badges.items.filter((b) => b.status === "active");
-  const soon = active.filter((b) => endsWithin(b.expires_at, 60));
   return (
     <div className="assessment-overview">
       <div className="workspace-intro">
@@ -83,8 +97,8 @@ async function Dashboard() {
         <Stat
           icon={<Award aria-hidden />}
           label={t("badges")}
-          value={f.number(active.length)}
-          hint={soon.length ? `${t("expiring")}: ${f.number(soon.length)}` : undefined}
+          value={f.number(badges.active)}
+          hint={badges.soon ? `${t("expiring")}: ${f.number(badges.soon)}` : undefined}
         />
       </div>
       <Card>
@@ -146,9 +160,12 @@ async function Dashboard() {
             {assessments ? (
               <Stat
                 label={t("activeAssessments")}
-                value={f.number(assessments.items.length)}
+                value={f.number(assessments.total)}
                 hint={
-                  <AppLink href="/org/assessments" className="text-product-fg underline underline-offset-4">
+                  <AppLink
+                    href="/org/assessments?status=active"
+                    className="text-product-fg underline underline-offset-4"
+                  >
                     {t("toAssessments")}
                   </AppLink>
                 }
