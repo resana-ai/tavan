@@ -222,6 +222,12 @@ jobs:
           tags: ci/${{ matrix.component }}:${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.component }}
           cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+      - name: Start the production web image and check its HTTP response
+        if: matrix.component == 'web' || matrix.component == 'player'
+        env:
+          COMPONENT: ${{ matrix.component }}
+          ARCH: amd64
+        run: bash .github/scripts/check-native.sh --built
       - name: Check all assessment runtimes as the unprivileged worker
         if: matrix.component == 'sandbox'
         shell: bash
