@@ -378,6 +378,115 @@ async def test_invitations_expire_remind_in_daylight_and_can_be_extended(
     assert events[-1]["data"]["status"] == "expired"
 
 
+@pytest.mark.parametrize(
+    ("after", "before", "expected"),
+    [(2, 24, [1, 1]), (26, 48, [0, 1]), (48, 24, [0, 1]), (90, 70, [1, 0])],
+)
+async def test_saved_assessment_reminder_times_and_overlapping_notices(
+    client: AsyncClient,
+    as_user: Any,
+    library: dict[str, int],
+    app: Any,
+    platform: Any,
+    after: int,
+    before: int,
+    expected: list[int],
+) -> None:
+    from tavan_api.jobs import registry
+
+    assessment = await make_assessment(client, as_user, ["excel-basic"])
+    path = f"/v1/assessments/{assessment['id']}"
+    reminders = {"after_invite_hours": after, "before_deadline_hours": before}
+    await ok(
+        await client.patch(
+            path,
+            headers={"If-Match": (await client.get(path)).headers["etag"]},
+            json={"settings": {"deadline_days": 3, "reminders": reminders}},
+        )
+    )
+    result = await invite(
+        client, assessment["id"], [{"email": "candidate@example.com"}], channel="email"
+    )
+    sent = []
+    for hours in (2, 46):  # 12:00 on the first day, then 10:00 one day before the deadline
+        clock.travel(timedelta(hours=hours))
+        sent.append((await registry.send_reminders(app.state.sessionmaker, platform))["sent"])
+        assert (await registry.send_reminders(app.state.sessionmaker, platform))["sent"] == 0
+    assert sent == expected
+    assert len(platform.messages) == 1 + sum(expected)
+    stored = await ok(await client.get(f"/v1/invitations/{result['items'][0]['id']}"))
+    assert stored["reminders_sent"] == sum(expected)
+
+
+async def test_failed_resend_preserves_the_previous_invitation_until_retry(
+    client: AsyncClient,
+    as_user: Any,
+    library: dict[str, int],
+    anon: AsyncClient,
+    platform: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tavan_api.errors import Problem
+
+    assessment = await make_assessment(client, as_user, ["excel-basic"])
+    result = await invite(
+        client, assessment["id"], [{"email": "candidate@example.com"}], channel="email"
+    )
+    path = f"/v1/invitations/{result['items'][0]['id']}"
+
+    def landing() -> str:
+        token = platform.messages[-1]["body"].split("ورود: ")[1].split()[0].rsplit("/", 1)[-1]
+        return f"/v1/invitations/{token}/landing"
+
+    async def refused(**_: Any) -> str:
+        raise Problem(503, "upstream-unavailable", "Resana Core is unavailable")
+
+    original = landing()
+    headers = {"Idempotency-Key": "retry-resend"}
+    with monkeypatch.context() as patch:
+        patch.setattr(platform, "send_message", refused)
+        assert (await client.post(f"{path}/resend", headers=headers)).status_code == 503
+    assert (await ok(await client.get(path)))["resend_count"] == 0
+    await ok(await anon.get(original))
+    resent = await ok(await client.post(f"{path}/resend", headers=headers))
+    assert resent["resend_count"] == 1
+    assert resent["deadline_at"] == result["items"][0]["deadline_at"]
+    delivered = landing()
+    initial, retry = [message["key"] for message in platform.messages]
+    assert initial != retry
+    assert ":s:0:" in initial and ":s:1:" in retry
+    replay = await client.post(f"{path}/resend", headers=headers)
+    assert await ok(replay) == resent
+    assert replay.headers["Idempotent-Replayed"] == "true"
+    history = (await ok(await client.get(path)))["history"]
+    assert not any("_resend_key" in entry for entry in history)
+    assert (await anon.get(original)).status_code == 404
+    await ok(await anon.get(delivered))
+    clock.travel(timedelta(days=7))
+    assert (await client.post(f"{path}/resend")).status_code == 409
+    assert len(platform.messages) == 2
+
+
+async def test_withdrawn_invitations_do_not_consume_page_slots(
+    client: AsyncClient, as_user: Any, library: dict[str, int], anon: AsyncClient
+) -> None:
+    assessment = await make_assessment(client, as_user, ["excel-basic"])
+    path = f"/v1/assessments/{assessment['id']}/invitations"
+    rows = []
+    for index in range(3):
+        clock.travel(timedelta(minutes=1))
+        batch = await invite(client, assessment["id"], [{"email": f"user{index}@example.com"}])
+        rows.append(batch["items"][0])
+    token = rows[-1]["link"].rsplit("/", 1)[-1]
+    assert (await anon.post(f"/v1/invitations/{token}/withdraw")).status_code == 204
+    page = await ok(await client.get(path, params={"limit": 1}))
+    assert [row["id"] for row in page["items"]] == [rows[1]["id"]]
+    assert page["next_cursor"]
+    rest = await ok(await client.get(path, params={"limit": 1, "cursor": page["next_cursor"]}))
+    assert [row["id"] for row in rest["items"]] == [rows[0]["id"]]
+    assert rest["next_cursor"] is None
+
+
 async def test_a_reminder_that_cannot_be_sent_leaves_the_earlier_link_working(
     client: AsyncClient,
     as_user: Any,

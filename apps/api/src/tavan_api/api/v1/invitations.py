@@ -1,7 +1,9 @@
 """Invitations and public links: the organisation's side (invite, resend, extend, cancel, links)
 and the candidate's side (landing page, consent, extension request, withdraw, start)."""
 
-from datetime import datetime
+import hashlib
+import json
+from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 
 import jwt
@@ -15,6 +17,7 @@ from tavan_api.api.v1.attempts import DeviceHeader, Started, _device, _started
 from tavan_api.deps import PlatformDep, PublicDB, TenantDB
 from tavan_api.errors import Problem, problem_responses
 from tavan_api.events.outbox import audit
+from tavan_api.idempotency import TTL_SECONDS
 from tavan_api.models.attempts import Attempt
 from tavan_api.models.hiring import Assessment, ExtensionRequest, Invitation, PublicLink
 from tavan_api.pagination import Cursor, Limit, Page, paginate
@@ -160,7 +163,9 @@ async def list_invitations(
     cursor: Cursor = None,
 ) -> Page[dict[str, Any]]:
     await get(session, Assessment, assessment_id)
-    stmt = select(Invitation).where(Invitation.assessment_id == assessment_id)
+    stmt = select(Invitation).where(
+        Invitation.assessment_id == assessment_id, Invitation.status != "withdrawn"
+    )
     if status:
         stmt = stmt.where(Invitation.status == status)
     rows, nxt = await paginate(
@@ -172,7 +177,7 @@ async def list_invitations(
         cursor=cursor,
     )
     return Page[dict[str, Any]](
-        items=[svc.view(r, with_contact=True) for r in rows if r.status != "withdrawn"],
+        items=[svc.view(r, with_contact=True) for r in rows],
         next_cursor=nxt,
     )
 
@@ -194,11 +199,33 @@ async def get_invitation(invitation_id: str, session: TenantDB, who: Viewer) -> 
     responses=problem_responses(403, 404, 409, 429),
 )
 async def resend_invitation(
-    invitation_id: str, session: TenantDB, who: Inviter, platform: PlatformDep
+    invitation_id: str,
+    request: Request,
+    response: Response,
+    session: TenantDB,
+    who: Inviter,
+    platform: PlatformDep,
 ) -> dict[str, Any]:
     row = await get(session, Invitation, invitation_id, lock=True)
     assessment = await get(session, Assessment, row.assessment_id)
-    row, link = await svc.resend(session, platform, row, assessment)
+    # Record accepted outbound sends in the same transaction as the link rotation.
+    # A manual link is never stored here and cannot be reconstructed from a receipt.
+    key = request.headers.get("Idempotency-Key")
+    receipt = None
+    if key and row.channel != "link":
+        if len(key) > 255:
+            raise Problem(400, "invalid-idempotency-key", "Idempotency-Key too long")
+        actor = who.principal
+        scope = [who.tenant_id, actor.kind, actor.sub, actor.agent, row.id, key]
+        receipt = hashlib.sha256(json.dumps(scope).encode()).hexdigest()
+        cutoff = clock.now() - timedelta(seconds=TTL_SECONDS)
+        if any(
+            item.get("_resend_key") == receipt and datetime.fromisoformat(item["at"]) > cutoff
+            for item in row.history
+        ):
+            response.headers["Idempotent-Replayed"] = "true"
+            return svc.view(row)
+    row, link = await svc.resend(session, platform, row, assessment, receipt=receipt)
     return svc.view(row, link=link if row.channel == "link" else None)
 
 

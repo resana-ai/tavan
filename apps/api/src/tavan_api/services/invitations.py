@@ -256,6 +256,8 @@ async def send_invitation(
     link: str,
     settings: OrgSettings | None = None,
     reminder: bool = False,
+    resend_number: int = 0,
+    receipt: str | None = None,
 ) -> bool:
     """One message through Core comms; a failure leaves the invitation ``created`` for a resend."""
     contact = contact_of(invitation)
@@ -265,7 +267,7 @@ async def send_invitation(
     org = await platform.org_profile(invitation.tenant_id)
     deadline = slot_display(invitation.deadline_at, with_year=True)
     name = f" {contact['name']}" if contact.get("name") else ""
-    number = invitation.reminders_sent if reminder else invitation.resend_count
+    number = invitation.reminders_sent if reminder else resend_number
     # the link is part of the key: a reminder with a new link is a new message, never a repeat
     key = f"inv:{invitation.id}:{'r' if reminder else 's'}:{number}:{token_hash(link)[:12]}"
     subject = f"{'یادآوری: ' if reminder else ''}آزمون «{assessment.title}» از {org['name']}"
@@ -305,6 +307,7 @@ async def send_invitation(
             "event": "reminder" if reminder else "sent",
             "delivery": "queued",
             "_message_id": message_id,
+            **({"_resend_key": receipt} if receipt else {}),
         },
     ]
     return True
@@ -610,10 +613,18 @@ async def extend(
 
 
 async def resend(
-    session: AsyncSession, platform: Platform, invitation: Invitation, assessment: Assessment
+    session: AsyncSession,
+    platform: Platform,
+    invitation: Invitation,
+    assessment: Assessment,
+    *,
+    receipt: str | None = None,
 ) -> tuple[Invitation, str]:
     """Up to three resends, deadline unchanged; the old link stops working (a new token)."""
-    if invitation.status not in {"created", "sent", "opened"}:
+    if (
+        invitation.status not in {"created", "sent", "opened"}
+        or invitation.deadline_at <= clock.now()
+    ):
         raise Problem(
             409,
             "invalid-transition",
@@ -624,11 +635,19 @@ async def resend(
     if invitation.resend_count >= MAX_RESENDS:
         raise Problem(429, "rate-limited", "At most three resends", retry_after=86400)
     token = new_link_token()
+    link = link_for(token)
+    if invitation.channel != "link" and not await send_invitation(
+        session,
+        platform,
+        invitation,
+        assessment,
+        link=link,
+        resend_number=invitation.resend_count + 1,
+        receipt=receipt,
+    ):
+        raise Problem(503, "upstream-unavailable", "The invitation could not be resent")
     invitation.token_hash = token_hash(token)
     invitation.resend_count += 1
-    link = link_for(token)
-    if invitation.channel != "link":
-        await send_invitation(session, platform, invitation, assessment, link=link)
     return invitation, link
 
 
@@ -650,8 +669,7 @@ async def expire_due(session: AsyncSession) -> int:
 
 
 async def send_reminders(session: AsyncSession, platform: Platform) -> int:
-    """Every 15 minutes: the reminder before the deadline (24 h, or the organisation's setting) and
-    the optional one after the invitation, at most two, never in quiet hours."""
+    """Every 15 minutes, send the assessment's reminders outside organisation quiet hours."""
     now = clock.now()
     sent = 0
     rows = (
@@ -681,22 +699,25 @@ async def send_reminders(session: AsyncSession, platform: Platform) -> int:
 async def _remind(
     session: AsyncSession, platform: Platform, invitation: Invitation, now: datetime
 ) -> bool:
-    settings = await org_defaults(session, invitation.tenant_id)
-    before = int((settings.reminders or {}).get("before_deadline_hours") or 24)
-    after = (settings.reminders or {}).get("after_invite_hours")
-    wanted: list[datetime] = [invitation.deadline_at - timedelta(hours=before)]
-    if after and invitation.sent_at:
-        wanted.insert(0, invitation.sent_at + timedelta(hours=int(after)))
-    due = wanted[invitation.reminders_sent] if invitation.reminders_sent < len(wanted) else None
-    if due is None or due > now + timedelta(minutes=1):
-        return False
-    when = quiet_hours.schedule(
-        max(due, now), deadline=invitation.deadline_at, now=now, quiet=_quiet(settings)
-    )
-    if when is None or when > now:
-        return False
     assessment = await session.get(Assessment, invitation.assessment_id)
     if assessment is None:
+        return False
+    settings = await org_defaults(session, invitation.tenant_id)
+    if quiet_hours.in_quiet_hours(now, _quiet(settings)):
+        return False
+    configured = assessment.settings.get("reminders")
+    schedule = dict(settings.reminders or {})
+    if isinstance(configured, dict):
+        schedule.update(configured)
+    before = int(schedule.get("before_deadline_hours") or 24)
+    after = schedule.get("after_invite_hours")
+    wanted = {invitation.deadline_at - timedelta(hours=before)}
+    if after and invitation.sent_at:
+        wanted.add(invitation.sent_at + timedelta(hours=int(after)))
+    # Short deadlines can put the two notices in either order. A single delivery
+    # covers coincident notices and any that fell due while the worker was asleep.
+    since = invitation.last_reminder_at or invitation.sent_at or invitation.created_at
+    if invitation.reminders_sent >= len(wanted) or not any(since < at <= now for at in wanted):
         return False
     token = new_link_token()  # the earlier link is never stored; a reminder carries a fresh one
     if not await send_invitation(
