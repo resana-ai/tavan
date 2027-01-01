@@ -9,7 +9,7 @@ import { NativeSelect } from "@resana/ui/select";
 import { toast } from "@resana/ui/toast";
 import { Button } from "@resana/ui/button";
 import { useLocale, useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { useRouter } from "@/i18n/navigation";
 import { formatter } from "@/lib/format";
@@ -30,25 +30,36 @@ export function BuilderForm({ templates, tests }: { templates: { id: string; tit
   const router = useRouter();
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [pending, start] = useTransition();
+  const revision = useRef(0);
+  function invalidateSuggestion() {
+    revision.current += 1;
+  }
   const [maxMinutes, setMaxMinutes] = useState("60");
   const f = formatter(locale);
   const total = tests.filter((x) => ticked.has(x.id)).reduce((sum, x) => sum + x.minutes, 0);
   const cap = timingValue("max_minutes", maxMinutes);
   const over = cap != null && total > cap;
-  const toggle = (id: string, on: boolean) =>
+  const toggle = (id: string, on: boolean) => {
+    invalidateSuggestion();
     setTicked((prev) => {
       const next = new Set(prev);
       if (on) next.add(id);
       else next.delete(id);
       return next;
     });
+  };
   const suggest = (form: HTMLFormElement | null) => {
     if (!form) return;
+    const current = ++revision.current;
     const data = new FormData();
     data.set("job_text", (form.elements.namedItem("job_text") as HTMLTextAreaElement).value);
     data.set("locale", locale);
     start(async () => {
       const result = await suggestFromJob(data);
+      if (revision.current !== current) {
+        toast({ title: t("changedDuringSuggestion"), tone: "info" });
+        return;
+      }
       if (!result.ok) {
         toast({ title: result.error.title, tone: "danger" });
         return;
@@ -76,7 +87,14 @@ export function BuilderForm({ templates, tests }: { templates: { id: string; tit
             aria-label={t("fromJob")}
           >
             <Field label={t("fromJobHint")}>
-              <Textarea name="job_text" rows={4} required minLength={10} />
+              <Textarea
+                name="job_text"
+                rows={4}
+                required
+                minLength={20}
+                maxLength={20000}
+                onChange={invalidateSuggestion}
+              />
             </Field>
             <div>
               <Button type="submit" variant="outline" loading={pending}>
@@ -96,10 +114,10 @@ export function BuilderForm({ templates, tests }: { templates: { id: string; tit
         <Card>
           <CardContent className="grid gap-4 pt-5 md:grid-cols-2">
             <Field label={t("name")} required>
-              <Input name="title" required minLength={2} maxLength={120} />
+              <Input name="title" required minLength={3} maxLength={200} />
             </Field>
             <Field label={t("template")}>
-              <NativeSelect name="role_template_id" defaultValue="">
+              <NativeSelect name="role_template_id" defaultValue="" onChange={invalidateSuggestion}>
                 <option value="">{t("noTemplate")}</option>
                 {templates.map((x) => (
                   <option key={x.id} value={x.id}>

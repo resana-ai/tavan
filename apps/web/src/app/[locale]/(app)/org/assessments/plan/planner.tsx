@@ -55,19 +55,18 @@ export function Planner({ org, fa, tests, references, limited }: Props) {
   }
   async function importFile(file?: File) {
     if (!file) return;
-    setBrief("");
     setBusy(true);
     setMessage("");
     try {
       if (file.size > 80000 || !/\.(md|txt)$/i.test(file.name)) throw Error();
       const raw = await file.text();
-      if (raw.length > 20000 || raw.includes("\0")) throw Error();
+      if (!raw.trim() || raw.length > 20000 || raw.includes("\0")) throw Error();
       setBrief(raw);
     } catch {
       setMessage(
         tr(
-          "Choose a TXT or Markdown file up to 20,000 characters.",
-          "فایل متنی یا مارک‌داون با حداکثر ۲۰٬۰۰۰ کاراکتر انتخاب کنید.",
+          "Choose a TXT or Markdown file containing 1–20,000 characters.",
+          "فایل متنی یا مارک‌داون حاوی ۱ تا ۲۰٬۰۰۰ نویسه انتخاب کنید.",
         ),
       );
     } finally {

@@ -218,6 +218,50 @@ it.each([
   expect(push).not.toHaveBeenCalled();
 });
 
+it.each(["description", "selection", "template"])(
+  "keeps a newer %s edit when a suggestion returns late",
+  async (edit) => {
+    const tests = [
+      { id: testId, title: "Math", minutes: 25 },
+      { id: "second", title: "Writing", minutes: 30 },
+    ];
+    const delayed = Promise.withResolvers<Response>();
+    transport.mockReturnValueOnce(delayed.promise);
+    renderUI(<BuilderForm tests={tests} templates={[{ id: "tpl", title: "Role" }]} />, "en");
+    const math = screen.getByRole("checkbox", { name: /Math/ });
+    const writing = screen.getByRole("checkbox", { name: /Writing/ });
+    field("job_text", "Prepare financial statements");
+    click("Suggest");
+    await waitFor(() => expect(transport).toHaveBeenCalledTimes(1));
+    if (edit === "description") field("job_text", "Write and review release notes");
+    if (edit === "selection") fireEvent.click(writing);
+    if (edit === "template") field("role_template_id", "tpl");
+    delayed.resolve(Response.json({ test_ids: [testId] }));
+    await ready("Suggest");
+    expect(math).not.toBeChecked();
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ tone: "info" }));
+    if (edit === "selection") expect(writing).toBeChecked();
+    if (edit === "description") expect(screen.getByDisplayValue("Write and review release notes")).toBeVisible();
+    if (edit === "template") expect(screen.getByDisplayValue("Role")).toBeVisible();
+    reply({ test_ids: ["second"] });
+    click("Suggest");
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ tone: "success" })));
+    expect(writing).toBeChecked();
+    expect(math).not.toBeChecked();
+    expect(push).not.toHaveBeenCalled();
+  },
+);
+
+it("uses the API length limits on both builder forms", () => {
+  renderUI(<BuilderForm tests={[]} templates={[]} />, "en");
+  const ad = document.querySelector('[name="job_text"]')!;
+  const title = document.querySelector('[name="title"]')!;
+  expect(ad).toHaveAttribute("minlength", "20");
+  expect(ad).toHaveAttribute("maxlength", "20000");
+  expect(title).toHaveAttribute("minlength", "3");
+  expect(title).toHaveAttribute("maxlength", "200");
+});
+
 it("binds comparison scores to the selected people and discards them on a selection change", async () => {
   const rows = Array.from({ length: 6 }, (_, n) => ({ id: String(n), name: "Person " + n }));
   renderUI(

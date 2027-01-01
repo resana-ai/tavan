@@ -23,6 +23,7 @@
       "fromJobHint": "Paste the ad and we suggest related tests. You can always edit them.",
       "suggest": "Suggest",
       "suggested": "{n} tests suggested and ticked.",
+      "changedDuringSuggestion": "You edited the job ad or test selection. We kept your changes. Request new suggestions when ready.",
       "overCap": "The ticked tests add up to {total} minutes, over your {max} minutes; only the ones that fit are kept. Allow more time or untick a test.",
       "selectedTotal": "Selected: {total} minutes",
       "noSuggestion": "We found no suggestion; please choose yourself.",

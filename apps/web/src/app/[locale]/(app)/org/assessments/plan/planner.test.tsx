@@ -140,7 +140,38 @@ it("validates the Persian UI and rejects unsuitable imports", async () => {
   open(true);
   change("سقف دقیقه", "2");
   expect(screen.getByRole("alert").textContent).toContain("۱۸۰");
+  const brief = "تهیهٔ گزارش‌های ماهانه و تطبیق اسناد مالی";
+  change("شرح شغل", brief);
   fireEvent.change(screen.getByLabelText("بارگذاری شرح شغل"), { target: { files: [new File(["x"], "resume.pdf")] } });
   expect(await screen.findByText(/مارک‌داون/)).toBeTruthy();
+  expect(screen.getByLabelText("شرح شغل")).toHaveValue(brief);
+  expect(suggestFromJob).not.toHaveBeenCalled();
+});
+
+it("replaces a typed brief only after successfully reading a usable file", async () => {
+  open();
+  const original = "Prepare monthly reports and reconcile expenses.";
+  change("Job description", original);
+  const upload = screen.getByLabelText("Upload brief");
+  const description = screen.getByLabelText("Job description");
+  function load(read: () => Promise<string>) {
+    const file = Object.assign(new File([], "job.md"), { text: read });
+    fireEvent.change(upload, { target: { files: [file] } });
+  }
+  load(async () => {
+    throw Error();
+  });
+  await screen.findByText(/Choose a TXT/);
+  expect(description).toHaveValue(original);
+  for (const value of ["   ", "unreadable\0text", "a".repeat(20001)]) {
+    load(async () => value);
+    await waitFor(() => expect(description).toBeEnabled());
+    expect(screen.getByText(/Choose a TXT/)).toBeVisible();
+    expect(description).toHaveValue(original);
+  }
+  const updated = "Reconcile customer accounts and prepare invoices.";
+  load(async () => updated);
+  await waitFor(() => expect(description).toHaveValue(updated));
+  expect(screen.queryByText(/Choose a TXT/)).toBeNull();
   expect(suggestFromJob).not.toHaveBeenCalled();
 });
