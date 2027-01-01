@@ -7,6 +7,8 @@ ARG MIRROR=docker.io
 
 FROM ${MIRROR}/library/node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS node
 
+FROM ${MIRROR}/library/golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS golang
+
 FROM ghcr.io/astral-sh/uv:0.13.5@sha256:32a7bb39b496babbd997b0a39a4d66c126bdaf5661b302bf6f06abda8deca6ff AS uv
 
 FROM ${MIRROR}/library/python:3.14-slim@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0 AS build
@@ -37,8 +39,12 @@ FROM worker AS runtime
 USER 0:0
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-    default-jdk-headless=2:1.21-* golang-go=2:1.24~* \
+    default-jdk-headless=2:1.21-* \
     php-cli=2:8.4+* g++=4:14.* util-linux=2.41.* \
- && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ && ln -s /usr/local/go/bin/go /usr/local/bin/go \
+ && ln -s /usr/local/go/bin/gofmt /usr/local/bin/gofmt
+COPY --from=golang /usr/local/go /usr/local/go
+ENV GOTOOLCHAIN=local
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 USER 10001:10001

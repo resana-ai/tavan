@@ -235,6 +235,11 @@ jobs:
             javac -version
             java -version
             go version
+            export HOME=/tmp GOCACHE=/tmp/go-build CGO_ENABLED=0 GOPROXY=off
+            test "$(go env GOVERSION)" = go1.27.5
+            printf "%s\n" "package main" "import \"fmt\"" "func main() { fmt.Print(6 * 7) }" > /tmp/check.go
+            go build -trimpath -buildvcs=false -o /tmp/check /tmp/check.go
+            test "$(/tmp/check)" = 42
             php --version
             g++ --version
           '
