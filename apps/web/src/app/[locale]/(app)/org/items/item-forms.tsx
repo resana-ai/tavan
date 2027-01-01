@@ -15,12 +15,16 @@ export function ItemForm() {
   const t = useTranslations("items");
   const [type, setType] = useState("mcq_single");
   const choice = type === "mcq_single" || type === "mcq_multi";
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const answer = choice ? "choices" : type;
+  const value = drafts[answer] ?? "";
+  const edit = (next: string) => setDrafts((current) => ({ ...current, [answer]: next }));
   return (
     <Card>
       <CardHeader>
         <CardTitle>{t("form.title")}</CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent onResetCapture={() => setDrafts({})}>
         <ActionForm
           action={createItem}
           success={t("form.created")}
@@ -45,12 +49,12 @@ export function ItemForm() {
           </Field>
           {choice || type === "essay" ? (
             <Field label={t(type === "essay" ? "form.criteria" : "form.options")} className="md:col-span-2">
-              <Textarea name="options" rows={4} dir="auto" />
+              <Textarea name="options" rows={4} dir="auto" value={value} onChange={(e) => edit(e.target.value)} />
             </Field>
           ) : null}
           {type === "numeric" || type === "short" ? (
             <Field label={t("form.key")}>
-              <Input name="key" />
+              <Input name="key" value={value} onChange={(e) => edit(e.target.value)} />
             </Field>
           ) : null}
           <Field label={t("form.explanation")}>
