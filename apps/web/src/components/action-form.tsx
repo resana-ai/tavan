@@ -27,11 +27,11 @@ export function useFieldError(name: string): string | undefined {
   return useContext(FieldErrors)?.[name];
 }
 
-function report(result: ActionResult, fallback: string | undefined) {
+function report(result: ActionResult, fallback: string | undefined, source: "form" | "button") {
   if (result.ok) {
     const title = result.message ?? fallback;
     if (title) toast({ title, tone: "success" });
-  } else if (!result.error.fields) {
+  } else if (source === "button" || !result.error.fields) {
     toast({ title: result.error.title, description: result.error.detail ?? undefined, tone: "danger" });
   }
 }
@@ -64,12 +64,14 @@ export function ActionForm<T>({
 }) {
   const [key, setKey] = useState(() => crypto.randomUUID());
   const ref = useRef<HTMLFormElement>(null);
+  const editedAfterSubmit = useRef(false);
   const [state, dispatch, pending] = useActionState(async (_: ActionResult<T> | null, form: FormData) => {
+    editedAfterSubmit.current = false;
     const result = await action(form);
-    report(result, success);
+    report(result, success, "form");
     if (result.ok) {
       setKey(crypto.randomUUID());
-      if (reset) ref.current?.reset();
+      if (reset && !editedAfterSubmit.current) ref.current?.reset();
       onSuccess?.(result);
     }
     return result;
@@ -83,7 +85,16 @@ export function ActionForm<T>({
     startTransition(() => dispatch(data));
   };
   return (
-    <form ref={ref} id={id} onSubmit={submit} className={className} aria-label={ariaLabel}>
+    <form
+      ref={ref}
+      id={id}
+      onSubmit={submit}
+      onChangeCapture={() => {
+        editedAfterSubmit.current = true;
+      }}
+      className={className}
+      aria-label={ariaLabel}
+    >
       <input type="hidden" name="_idem" value={key} />
       <Pending.Provider value={pending}>
         <FieldErrors.Provider value={fields}>
@@ -137,7 +148,7 @@ export function ActionButton<T>({
         form.set("_idem", key);
         for (const [name, value] of Object.entries(fields ?? {})) form.set(name, value);
         const result = await action(form);
-        report(result, success);
+        report(result, success, "button");
         if (result.ok) {
           setKey(crypto.randomUUID());
           setOpen(false);
