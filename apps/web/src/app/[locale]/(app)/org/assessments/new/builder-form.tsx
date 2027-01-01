@@ -13,6 +13,7 @@ import { useState, useTransition } from "react";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { useRouter } from "@/i18n/navigation";
 import { formatter } from "@/lib/format";
+import { timingValue } from "../timing";
 import { createAssessment, suggestFromJob } from "./actions";
 
 export interface Choice {
@@ -32,11 +33,8 @@ export function BuilderForm({ templates, tests }: { templates: { id: string; tit
   const [maxMinutes, setMaxMinutes] = useState("60");
   const f = formatter(locale);
   const total = tests.filter((x) => ticked.has(x.id)).reduce((sum, x) => sum + x.minutes, 0);
-  const cap = Number.parseInt(
-    maxMinutes.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))),
-    10,
-  );
-  const over = Number.isFinite(cap) && total > cap;
+  const cap = timingValue("max_minutes", maxMinutes);
+  const over = cap != null && total > cap;
   const toggle = (id: string, on: boolean) =>
     setTicked((prev) => {
       const next = new Set(prev);

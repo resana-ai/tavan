@@ -180,6 +180,10 @@ it("sends only visible suggestions once and preserves the hiring team's publicat
   const writing = screen.getByRole("checkbox", { name: /Writing/ });
   fireEvent.click(writing);
   expect(screen.getByRole("alert")).toHaveTextContent("65");
+  field("max_minutes", "٦٢");
+  expect(screen.getByRole("alert")).toHaveTextContent("62");
+  field("max_minutes", "60.5");
+  expect(screen.queryByRole("alert")).toBeNull();
   field("max_minutes", "۷۰");
   expect(screen.queryByRole("alert")).toBeNull();
   fireEvent.click(writing);

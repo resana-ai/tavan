@@ -1,11 +1,13 @@
 "use server";
 
+import { getLocale } from "next-intl/server";
 import type { ActionResult } from "@/lib/action-result";
-import { idempotency, int, settle, text } from "@/lib/actions";
+import { idempotency, settle, text } from "@/lib/actions";
 import { call } from "@/lib/call";
 import { env } from "@/lib/env";
 import { SESSION_COOKIE, ORG_COOKIE } from "@/lib/constants";
 import { cookies } from "next/headers";
+import { timingError, timingValue } from "../../timing";
 
 export interface InviteSummary {
   sent: number;
@@ -47,7 +49,8 @@ function parseRows(raw: string) {
 export async function inviteCandidates(form: FormData): Promise<ActionResult<InviteSummary>> {
   const candidates = parseRows(text(form, "rows") ?? "");
   if (candidates.length === 0) return { ok: false, error: { status: 422, title: "—", fields: { rows: "—" } } };
-  const days = int(form, "deadline_days");
+  const days = timingValue("deadline_days", form.get("deadline_days"));
+  if (days === undefined) return timingError("deadline_days", await getLocale());
   const result = await call<Out>("POST", `/v1/assessments/${text(form, "id")}/invitations`, {
     headers: idempotency(form),
     body: {

@@ -1,10 +1,12 @@
 "use server";
 
+import { getLocale } from "next-intl/server";
 import type { ActionResult } from "@/lib/action-result";
 import { ifMatch } from "@/lib/api/server";
 import { flag, idempotency, int, settle, text } from "@/lib/actions";
 import { call } from "@/lib/call";
 import { startAttempt } from "@/lib/start";
+import { timingError, timingValue } from "../timing";
 
 const id = (form: FormData) => {
   const value = text(form, "id");
@@ -13,20 +15,25 @@ const id = (form: FormData) => {
 };
 
 export async function saveSettings(form: FormData): Promise<ActionResult> {
-  const before = int(form, "after_invite_hours");
+  const days = timingValue("deadline_days", form.get("deadline_days") ?? "7");
+  if (days == null) return timingError("deadline_days", await getLocale());
+  const before = timingValue("before_deadline_hours", form.get("before_deadline_hours") ?? "24");
+  if (before == null) return timingError("before_deadline_hours", await getLocale());
+  const after = timingValue("after_invite_hours", form.get("after_invite_hours"));
+  if (after === undefined) return timingError("after_invite_hours", await getLocale());
   return settle(
     await call("PATCH", `/v1/assessments/${id(form)}`, {
       headers: ifMatch(int(form, "version") ?? 1),
       body: {
         settings: {
-          deadline_days: int(form, "deadline_days") ?? 7,
+          deadline_days: days,
           ...(!flag(form, "locked") && {
             randomize: flag(form, "randomize"),
             accept_badges: flag(form, "accept_badges") ? ["*"] : [],
           }),
           reminders: {
-            before_deadline_hours: int(form, "before_deadline_hours") ?? 24,
-            after_invite_hours: before ?? null,
+            before_deadline_hours: before,
+            after_invite_hours: after,
           },
         },
       },
@@ -65,11 +72,13 @@ export async function previewAssessment(form: FormData): Promise<ActionResult<{ 
 }
 
 export async function createLink(form: FormData): Promise<ActionResult> {
+  const limit = timingValue("max_attempts", form.get("max_attempts"));
+  if (limit === undefined) return timingError("max_attempts", await getLocale());
   return settle(
     await call("POST", `/v1/assessments/${id(form)}/public-links`, {
       headers: idempotency(form),
       body: {
-        max_attempts: int(form, "max_attempts") ?? null,
+        max_attempts: limit,
         label: text(form, "label") ?? null,
         require_otp: flag(form, "require_otp"),
       },
