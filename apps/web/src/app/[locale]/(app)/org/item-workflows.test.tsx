@@ -87,7 +87,7 @@ it.each([
       },
     },
   ],
-  ["short", { key: "one |  | two" }, { key: { accept: ["one", "two"] } }],
+  ["short", { key: "one |  | two" }, { key: { accepted: ["one", "two"] } }],
 ] as const)("maps author input for %s to the correct scoring format", async (type, fields, expected) => {
   reply({ id: "new" });
   expect(await createItem(form({ type, body_md: "نمونه", ...fields }))).toMatchObject({
@@ -96,6 +96,65 @@ it.each([
   });
   expect(body()).toMatchObject({ ...expected, lang: "fa" });
 });
+
+it.each(["en", "fa"] as const)(
+  "sends all short-answer spellings under the grader's accepted key (%s)",
+  async (lang) => {
+    reviewLocale = lang;
+    reply({ id: "short" });
+    await createItem(form({ type: "short", body_md: "Name this city.", key: " Tehran | تهران |  " }));
+    expect(body().key).toEqual({ accepted: ["Tehran", "تهران"] });
+  },
+);
+
+it("keeps an eleventh choice for correction instead of saving an incomplete answer key", async () => {
+  renderUI(<ItemForm />, "en");
+  field("type", "mcq_multi");
+  field("body_md", "Choose all the correct rows.");
+  const options = ["*A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "*K"];
+  field("options", options.join("\n"));
+  reply({ id: "multi" });
+  click("Save draft");
+  expect(await screen.findByText(/at most 10 options/i)).toBeVisible();
+  expect(transport).not.toHaveBeenCalled();
+  expect(document.querySelector("[name=options]")).toHaveValue(options.join("\n"));
+  options.splice(9, 1);
+  field("options", options.join("\n"));
+  click("Save draft");
+  await refreshed();
+  expect(body().options).toHaveLength(10);
+  expect(body().options[9]).toEqual({ id: "j", text_md: "K" });
+  expect(body().key).toEqual({ correct: ["a", "j"] });
+});
+
+it.each(["1,2", "۱٬۲", "1 2", "2,50", "2.3.4"])("does not turn %s into another numeric answer", async (key) => {
+  reply({ id: "item" });
+  const save = (value: string) => createItem(form({ type: "numeric", body_md: "Calculate the total.", key: value }));
+  expect(await save(key)).toMatchObject({ ok: false, error: { status: 422, fields: { key: expect.any(String) } } });
+  expect(transport).not.toHaveBeenCalled();
+  expect(await save("−۱٬۲۵۰٫۵")).toMatchObject({ ok: true });
+  expect(body().key).toEqual({ value: -1250.5, tolerance: 0 });
+});
+
+it.each(["Clarity|0", "Detail|1,5", "Detail|five", "Detail|", "A|2|4", "B|-1", "C|101"])(
+  "rejects a malformed maximum without grading the draft out of three (%s)",
+  async (options) => {
+    reviewLocale = "fa";
+    reply({ id: "essay" });
+    const save = (rows: string) =>
+      createItem(form({ type: "essay", body_md: "Explain your reasoning.", options: rows }));
+    expect(await save(options)).toMatchObject({
+      ok: false,
+      error: { status: 422, fields: { options: expect.stringMatching(/معیار/) } },
+    });
+    expect(transport).not.toHaveBeenCalled();
+    expect(await save("وضوح|۲٫۵\n\nDetail")).toMatchObject({ ok: true });
+    expect(body().rubric.criteria).toEqual([
+      { id: "c1", title: "وضوح", max: 2.5 },
+      { id: "c2", title: "Detail", max: 3 },
+    ]);
+  },
+);
 
 it.each([
   ["draft", "Submit for review", "submit-review", false],

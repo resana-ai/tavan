@@ -11,6 +11,24 @@ import { latin } from "@/lib/form";
 
 const LETTERS = "abcdefghij";
 
+// Check grouping before removing separators. A mistyped "1,2" must never become a key of 12.
+function numericKey(input: string): number | null {
+  const raw = input
+    .trim()
+    .replace(/−/g, "-")
+    .replace("٫", ".")
+    .replace(/[۰-۹٠-٩]/g, latin);
+  const number = /^[+-]?(?:(?:\d+|\d{1,3}(?:[,٬ \u00a0\u202f]\d{3})+)(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+  if (!number.test(raw)) return null;
+  const value = Number(latin(raw));
+  return Number.isFinite(value) ? value : null;
+}
+
+async function itemError(field: string, en: string, fa: string): Promise<Extract<ActionResult, { ok: false }>> {
+  const title = (await getLocale()) === "en" ? en : fa;
+  return { ok: false, error: { status: 422, title, fields: { [field]: title } } };
+}
+
 export async function createItem(form: FormData): Promise<ActionResult<{ id: string }>> {
   const type = text(form, "type") ?? "mcq_single";
   const body: Record<string, unknown> = {
@@ -28,34 +46,37 @@ export async function createItem(form: FormData): Promise<ActionResult<{ id: str
     const lines = (text(form, "options") ?? "")
       .split(/\r?\n/)
       .map((l) => l.trim())
-      .filter(Boolean)
-      .slice(0, 10);
+      .filter(Boolean);
+    if (lines.length > LETTERS.length)
+      return itemError("options", "Enter at most 10 options.", "حداکثر ۱۰ گزینه وارد کنید.");
     body.options = lines.map((line, i) => ({ id: LETTERS[i], text_md: line.replace(/^\*\s*/, "") }));
     body.key = { correct: lines.flatMap((line, i) => (line.startsWith("*") ? [LETTERS[i]] : [])) };
   } else if (type === "numeric") {
-    const value = latin(text(form, "key") ?? "").replace("٫", ".");
-    if (!value || !Number.isFinite(Number(value))) {
-      const title = (await getLocale()) === "en" ? "Enter a numeric answer." : "پاسخ عددی را وارد کنید.";
-      return { ok: false, error: { status: 422, title, fields: { key: title } } };
-    }
-    body.key = { value: Number(value), tolerance: 0 };
+    const value = numericKey(text(form, "key") ?? "");
+    if (value === null) return itemError("key", "Enter a numeric answer.", "پاسخ عددی را وارد کنید.");
+    body.key = { value, tolerance: 0 };
   } else if (type === "short")
     body.key = {
-      accept: (text(form, "key") ?? "")
+      accepted: (text(form, "key") ?? "")
         .split("|")
         .map((s) => s.trim())
         .filter(Boolean),
     };
   else if (type === "essay") {
-    body.rubric = {
-      criteria: (text(form, "options") ?? "")
-        .split(/\r?\n/)
-        .filter(Boolean)
-        .map((line, i) => {
-          const [title, max] = line.split("|");
-          return { id: `c${i + 1}`, title: (title ?? "").trim(), max: Number(latin(max ?? "")) || 3 };
-        }),
-    };
+    const criteria = [];
+    for (const line of (text(form, "options") ?? "").split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      const [title, maximum, extra] = line.split("|");
+      const max = maximum === undefined ? 3 : numericKey(maximum);
+      if (!title?.trim() || extra !== undefined || max === null || max <= 0 || max > 100)
+        return itemError(
+          "options",
+          "Give each criterion a name and a maximum score above 0 and up to 100.",
+          "برای هر معیار، نام و حداکثر امتیاز بیشتر از صفر و حداکثر ۱۰۰ را وارد کنید.",
+        );
+      criteria.push({ id: `c${criteria.length + 1}`, title: title.trim(), max });
+    }
+    body.rubric = { criteria };
   }
   const result = await call<{ id: string }>("POST", "/v1/items", { body, headers: idempotency(form) });
   const settled = await settle(result);
