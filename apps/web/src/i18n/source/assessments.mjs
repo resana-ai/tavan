@@ -36,6 +36,10 @@ const messages = {
       ],
       suggest: ["پیشنهاد بده", "Suggest"],
       suggested: ["{n} آزمون پیشنهاد و انتخاب شد.", "{n} tests suggested and ticked."],
+      changedDuringSuggestion: [
+        "متن آگهی یا انتخاب آزمون‌ها را تغییر دادید. تغییرات شما حفظ شد. برای پیشنهاد تازه دوباره درخواست بدهید.",
+        "You edited the job ad or test selection. We kept your changes. Request new suggestions when ready.",
+      ],
       overCap: [
         "آزمون‌های انتخاب‌شده {total} دقیقه می‌شود و از {max} دقیقه‌ی شما بیشتر است؛ فقط آن‌هایی می‌ماند که جا شود. زمان را بیشتر کنید یا یکی را بردارید.",
         "The ticked tests add up to {total} minutes, over your {max} minutes; only the ones that fit are kept. Allow more time or untick a test.",

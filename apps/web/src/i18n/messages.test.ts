@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -5,6 +6,10 @@ import en from "./messages/en.json";
 import fa from "./messages/fa.json";
 
 const SRC = join(process.cwd(), "src");
+
+it("regenerates the committed assessment messages in both languages", () => {
+  execFileSync(process.execPath, ["scripts/messages.mjs", "--check"], { stdio: "pipe" });
+});
 
 function has(tree: unknown, path: string): boolean {
   return (
