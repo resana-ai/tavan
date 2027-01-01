@@ -22,7 +22,7 @@ Tavan helps you design assessments around a real task. Start with the job brief,
 </p>
 
 <p align="center">
-<a href="docs/guide/en/index.md">Start here</a> · <a href="docs/guide/en/features.md">Features</a> · <a href="docs/guide/en/agents.md">AI agents</a> · <a href="docs/guide/en/deployment.md#deploy-kubernetes">Kubernetes</a> · <a href="docs/guide/en/deployment.md#deploy-infrastructure">OpenTofu &amp; Terraform</a> · <a href="docs/guide/en/interfaces.md">API and MCP</a> · <a href="docs/explore.html">Interactive manual</a>
+<a href="docs/guide/en/index.md">Start here</a> · <a href="docs/guide/en/features.md">Features</a> · <a href="docs/guide/en/agents.md">AI agents</a> · <a href="docs/guide/en/deployment.md#deploy-kubernetes">Kubernetes</a> · <a href="docs/guide/en/deployment.md#deploy-infrastructure">OpenTofu &amp; Terraform</a> · <a href="docs/guide/en/interfaces.md">API and MCP</a> · <a href="docs/explore.html">Interactive manual (open from checkout)</a>
 </p>
 
 <p align="center">
@@ -48,7 +48,9 @@ Assess the work a role actually asks someone to do. Skill tests, a secure coding
 
 Build a short assessment from a job brief. Inspect every question, time allowance and scoring rule in the candidate view. Follow an attempt into the human review queue before comparing results.
 
-![Tavan workspace in English](docs/images/workspace.png)
+**[Find an assessment by title, status, coding requirements and duration.](docs/guide/en/features.md#topic-job-brief)**
+
+![Find an assessment by title, status, coding requirements and duration.](docs/images/workspace.png)
 
 ### Follow the workflow
 
@@ -60,7 +62,7 @@ Build a short assessment from a job brief. Inspect every question, time allowanc
 | 2 | [Preview and publish](docs/guide/en/features.md#topic-publish-assessment) | Preview the candidate view and check the question versions before publishing. |
 | 3 | [Review a written answer](docs/guide/en/features.md#topic-review-queue) | Compare any proposed score with the rubric and record your own decision. |
 
-**[Start an assessment from the job description for an operations analyst.](docs/guide/en/features.md)**
+**[Start an assessment from the job description for an operations analyst.](docs/guide/en/features.md#topic-job-brief)**
 
 ![Start an assessment from the job description for an operations analyst.](docs/images/workflow.png)
 
@@ -69,7 +71,7 @@ Build a short assessment from a job brief. Inspect every question, time allowanc
 
 Question-library sales require independent expert review of question versions and their pass marks. A completed technical review records the workflow. The subject expert supplies the content decision.
 
-**[Check the 55-minute assessment and its two parts, Excel and English grammar.](docs/guide/en/features.md)**
+**[Check the 55-minute assessment and its two parts, Excel and English grammar.](docs/guide/en/features.md#topic-publish-assessment)**
 
 ![Check the 55-minute assessment and its two parts, Excel and English grammar.](docs/images/detail.png)
 
@@ -77,7 +79,7 @@ Question-library sales require independent expert review of question versions an
 
 Compare the skills covered by each part with the role description. Use the time estimate to shorten the assessment before publishing a version and choosing an invitation window.
 
-**[Compare an assessment with the target role and a 60-minute time budget.](docs/guide/en/features.md)**
+**[Compare an assessment with the target role and a 60-minute time budget.](docs/guide/en/features.md#topic-compare-plans)**
 
 ![Compare an assessment with the target role and a 60-minute time budget.](docs/images/page.png)
 
@@ -122,7 +124,7 @@ sequenceDiagram
 > [!CAUTION]
 > A suggested pass mark can screen out a qualified applicant. Have a subject expert review the questions and scoring rules before using them for selection.
 
-**[Prepare a link-only invitation with a seven-day window.](docs/guide/en/features.md)**
+**[Prepare a link-only invitation with a seven-day window.](docs/guide/en/features.md#topic-invite-candidates)**
 
 ![Prepare a link-only invitation with a seven-day window.](docs/images/context.png)
 
