@@ -6,14 +6,15 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Header, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 
+from tavan_api import clock
 from tavan_api.badges import service as badges
 from tavan_api.deps import PlatformDep, PublicDB, UserDB
 from tavan_api.errors import Problem, problem_responses
 from tavan_api.models.badges import Badge
 from tavan_api.models.content import Achievement, Test
-from tavan_api.pagination import Cursor, Limit, Page
+from tavan_api.pagination import Cursor, Limit, Page, decode_cursor, encode_cursor
 from tavan_api.problems import not_found
 from tavan_api.ratelimit import check, limit
 from tavan_api.security import OptionalPrincipal, Principal, require_scope
@@ -149,30 +150,50 @@ async def list_my_badges_http(
     cursor: Cursor = None,
 ) -> Page[dict[str, Any]]:
     """The wallet: every badge with status, visibility, expiry and its verification link."""
-    stmt = (
-        select(Badge)
-        .where(Badge.user_id == principal.sub)
-        .order_by(Badge.display_order, Badge.issued_at.desc())
+    revoked = Badge.status == "revoked"
+    stmt = select(Badge).where(
+        Badge.user_id == principal.sub,
+        or_(
+            ~revoked,
+            Badge.revocation_reason.is_(None),
+            Badge.revocation_reason.not_in(("holder_request", "account_deleted")),
+        ),
     )
-    rows = (await session.scalars(stmt)).all()
+    if not include_expired:
+        # A revoked badge remains revoked even when its original expiry passes.
+        stmt = stmt.where(
+            or_(revoked, and_(Badge.status != "expired", Badge.expires_at > clock.now()))
+        )
+    if cursor:
+        at, key = decode_cursor(cursor)
+        position, _, last_id = key.partition(":")
+        if not last_id or not position.isdecimal() or len(position) > 4:
+            raise Problem(400, "invalid-cursor", "Invalid cursor")
+        order = int(position)
+        stmt = stmt.where(
+            or_(
+                Badge.display_order > order,
+                and_(Badge.display_order == order, Badge.issued_at < at),
+                and_(Badge.display_order == order, Badge.issued_at == at, Badge.id < last_id),
+            )
+        )
+    stmt = stmt.order_by(Badge.display_order, Badge.issued_at.desc(), Badge.id.desc())
+    found = (await session.scalars(stmt.limit(limit + 1))).all()
+    rows = found[:limit]
+    after = None
+    if len(found) > limit:
+        last = rows[-1]
+        after = encode_cursor(last.issued_at, f"{last.display_order}:{last.id}")
     achievements = {
         a.id: a
         for a in await session.scalars(
             select(Achievement).where(Achievement.id.in_({b.achievement_id for b in rows}))
         )
     }
-    out = []
-    for badge in rows:
-        if badge.status == "revoked" and badge.revocation_reason in {
-            "holder_request",
-            "account_deleted",
-        }:
-            continue
-        view = badges.holder_view(badge, achievements.get(badge.achievement_id))
-        if not include_expired and view["status"] == "expired":
-            continue
-        out.append(view)
-    return Page[dict[str, Any]](items=out[:limit], next_cursor=None)
+    return Page[dict[str, Any]](
+        items=[badges.holder_view(b, achievements.get(b.achievement_id)) for b in rows],
+        next_cursor=after,
+    )
 
 
 class BadgePatch(BaseModel):
